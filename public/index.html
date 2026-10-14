@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LacreTrack Server</title>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 30px 16px;
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: #f1f5f9;
+        }
+
+        main {
+            max-width: 700px;
+            margin: auto;
+        }
+
+        .painel {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 18px;
+        }
+
+        h1 { margin-bottom: 6px; }
+        .subtitulo { color: #94a3b8; }
+
+        .status {
+            color: #4ade80;
+            font-weight: bold;
+        }
+
+        .endereco {
+            display: block;
+            color: #7dd3fc;
+            padding: 12px;
+            margin-top: 8px;
+            background: #0f172a;
+            border-radius: 6px;
+            overflow-wrap: anywhere;
+            text-decoration: none;
+        }
+
+        button {
+            padding: 10px 14px;
+            border: 0;
+            border-radius: 6px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+        }
+
+        footer {
+            color: #94a3b8;
+            font-size: 13px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+<main>
+    <h1>LacreTrack Server</h1>
+    <p class="subtitulo">Painel de gerenciamento do servidor</p>
+
+    <section class="painel">
+        <h2>Status do sistema</h2>
+        <p id="status">Verificando servidor...</p>
+        <p id="versao"></p>
+        <p id="porta"></p>
+        <button onclick="atualizarStatus()">Atualizar status</button>
+    </section>
+
+    <section class="painel">
+        <h2>Endereços de acesso</h2>
+        <p class="subtitulo">
+            Use um destes endereços em um dispositivo conectado à mesma rede.
+        </p>
+        <div id="enderecos">Carregando endereços...</div>
+    </section>
+
+    <footer>
+        LacreTrack · Servidor local
+    </footer>
+</main>
+
+<script>
+    async function atualizarStatus() {
+        const status = document.getElementById('status');
+        const enderecos = document.getElementById('enderecos');
+
+        try {
+            const resposta = await fetch('/api/status');
+            if (!resposta.ok) throw new Error('Servidor indisponível');
+
+            const dados = await resposta.json();
+
+            status.textContent = '● ' + dados.status.toUpperCase();
+            status.className = 'status';
+            document.getElementById('versao').textContent =
+                'Versão: ' + dados.versao;
+            document.getElementById('porta').textContent =
+                'Porta: ' + dados.porta;
+
+            enderecos.replaceChildren();
+
+            if (dados.ips.length === 0) {
+                enderecos.textContent =
+                    'Nenhum endereço de rede encontrado.';
+            } else {
+                for (const item of dados.ips) {
+                    const link = document.createElement('a');
+                    link.className = 'endereco';
+                    link.href = `http://${item.ip}:${dados.porta}`;
+                    link.textContent =
+                        `${item.interface}: http://${item.ip}:${dados.porta}`;
+                    enderecos.appendChild(link);
+                }
+            }
+        } catch (erro) {
+            status.textContent = 'Servidor indisponível';
+            status.className = '';
+            enderecos.textContent =
+                'Não foi possível consultar os endereços.';
+        }
+    }
+
+    atualizarStatus();
+    setInterval(atualizarStatus, 15000);
+</script>
+</body>
+</html>
