@@ -1,0 +1,292 @@
+
+:root {
+    color-scheme: dark;
+
+    --fundo: #0b1120;
+    --superficie: #151e2f;
+    --superficie-hover: #1e293b;
+    --borda: #334155;
+    --texto: #e2e8f0;
+    --texto-secundario: #94a3b8;
+    --azul: #3b82f6;
+    --azul-hover: #2563eb;
+    --vermelho-fundo: #451a1a;
+    --vermelho-texto: #fca5a5;
+    --verde: #4ade80;
+
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--texto);
+    background: var(--fundo);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 28px 16px;
+    background: var(--fundo);
+    color: var(--texto);
+}
+
+main {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+/* Cabeçalho */
+
+.cabecalho {
+    background: linear-gradient(135deg, #172554, #172033);
+    border: 1px solid #263b65;
+    color: #f8fafc;
+    padding: 26px;
+    border-radius: 14px;
+    margin-bottom: 22px;
+}
+
+.cabecalho h1 {
+    margin: 0 0 8px;
+    font-size: 28px;
+    letter-spacing: 0.3px;
+}
+
+.cabecalho p {
+    margin: 0;
+    color: #bfdbfe;
+}
+
+/* Painéis */
+
+.painel {
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    padding: 24px;
+    border-radius: 14px;
+    margin-bottom: 22px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+}
+
+h2 {
+    margin-top: 0;
+    color: #f1f5f9;
+    font-size: 20px;
+}
+
+/* Formulários */
+
+form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.campo {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.campo.completo {
+    grid-column: 1 / -1;
+}
+
+label {
+    color: #cbd5e1;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+input,
+textarea {
+    width: 100%;
+    padding: 12px;
+    background: #0f172a;
+    color: var(--texto);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    font: inherit;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #64748b;
+}
+
+input:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--azul);
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 18%);
+}
+
+textarea {
+    resize: vertical;
+}
+
+/* Botões */
+
+button {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 11px 16px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+button:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 3px;
+}
+
+.primario {
+    background: var(--azul);
+    color: white;
+}
+
+.primario:hover {
+    background: var(--azul-hover);
+}
+
+.secundario {
+    background: var(--superficie-hover);
+    color: var(--texto);
+    border-color: var(--borda);
+}
+
+.secundario:hover {
+    background: #334155;
+}
+
+.perigo {
+    background: var(--vermelho-fundo);
+    color: var(--vermelho-texto);
+    border-color: #7f1d1d;
+}
+
+.perigo:hover {
+    background: #7f1d1d;
+    color: white;
+}
+
+.acoes {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Mensagens */
+
+#mensagem {
+    margin-top: 16px;
+    line-height: 1.5;
+}
+
+.erro {
+    color: #fca5a5;
+}
+
+.sucesso {
+    color: var(--verde);
+}
+
+/* Tabela */
+
+.contador {
+    color: var(--texto-secundario);
+}
+
+.tabela {
+    margin-top: 16px;
+    overflow-x: auto;
+    border: 1px solid var(--borda);
+    border-radius: 9px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+}
+
+th,
+td {
+    padding: 13px;
+    border-bottom: 1px solid var(--borda);
+    text-align: left;
+}
+
+th {
+    background: #0f172a;
+    color: #cbd5e1;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+td {
+    color: var(--texto);
+}
+
+tbody tr {
+    background: var(--superficie);
+}
+
+tbody tr:hover {
+    background: var(--superficie-hover);
+}
+
+tbody tr:last-child td {
+    border-bottom: none;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* Barra de rolagem */
+
+.tabela::-webkit-scrollbar {
+    height: 8px;
+}
+
+.tabela::-webkit-scrollbar-track {
+    background: var(--fundo);
+}
+
+.tabela::-webkit-scrollbar-thumb {
+    background: #475569;
+    border-radius: 8px;
+}
+
+/* Celulares */
+
+@media (max-width: 600px) {
+    body {
+        padding: 14px 10px;
+    }
+
+    .cabecalho {
+        padding: 20px;
+    }
+
+    .painel {
+        padding: 16px;
+    }
+
+    form {
+        grid-template-columns: 1fr;
+    }
+
+    .campo.completo {
+        grid-column: auto;
+    }
+
+    .cabecalho h1 {
+        font-size: 24px;
+    }
+}

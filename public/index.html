@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LacreTrack | Equipamentos</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/app.js" defer></script>
+</head>
+
+<body>
+    <main>
+        <header class="cabecalho">
+            <h1>LacreTrack</h1>
+            <p>Cadastro e gerenciamento de equipamentos</p>
+        </header>
+
+        <section class="painel">
+            <h2 id="titulo-formulario">Cadastrar equipamento</h2>
+
+            <form id="form-equipamento">
+                <div class="campo">
+                    <label for="codigo">Código do equipamento (6 dígitos) *</label>
+                    <input id="codigo" name="codigo" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6"
+                        required placeholder="Ex.: 123456">
+                </div>
+
+                <div class="campo">
+                    <label for="nome">Nome do equipamento *</label>
+                    <input id="nome" name="nome" required maxlength="150" placeholder="Ex.: Equipamento 01">
+                </div>
+
+                <div class="campo">
+                    <label for="codigo_caixa">Código da caixa</label>
+                    <input id="codigo_caixa" name="codigo_caixa" maxlength="100">
+                </div>
+
+                <div class="campo">
+                    <label for="codigo_mecanico">Código mecânico</label>
+                    <input id="codigo_mecanico" name="codigo_mecanico" maxlength="100">
+                </div>
+
+                <div class="campo completo">
+                    <label for="observacoes">Observações</label>
+                    <textarea id="observacoes" name="observacoes" rows="3"></textarea>
+                </div>
+
+                <div class="campo completo acoes">
+                    <button class="primario" type="submit" id="botao-salvar">
+                        Cadastrar equipamento
+                    </button>
+                    <button class="secundario" type="button" id="botao-cancelar" hidden>
+                        Cancelar edição
+                    </button>
+                </div>
+            </form>
+
+            <p id="mensagem" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="painel">
+            <h2>Equipamentos cadastrados</h2>
+            <button class="secundario" id="botao-atualizar" type="button">
+                Atualizar lista
+            </button>
+            <p id="contador">Carregando...</p>
+
+            <div class="tabela">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Nome</th>
+                            <th>Código da caixa</th>
+                            <th>Código mecânico</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lista-equipamentos"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</body>
+
+</html>
