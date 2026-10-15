@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+app_dir="${LACRETRACK_DIR:-${1:-}}"
+
+if [[ -z "$app_dir" ]]; then
+  echo "Uso: LACRETRACK_DIR=/caminho/LacreTrack update_app" >&2
+  echo "Ou:  update_app /caminho/LacreTrack" >&2
+  exit 2
+fi
+
+if [[ ! -d "$app_dir/.git" ]]; then
+  echo "Erro: '$app_dir' não é um repositório Git." >&2
+  exit 1
+fi
+
+cd "$app_dir"
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Erro: existem alterações locais em '$app_dir'." >&2
+  echo "Revise-as antes de atualizar para evitar perda de trabalho." >&2
+  git status --short
+  exit 1
+fi
+
+if [[ "$(git branch --show-current)" != "main" ]]; then
+  echo "Erro: o repositório não está na branch main." >&2
+  exit 1
+fi
+
+lock_hash_before="$(sha256sum package-lock.json 2>/dev/null | awk '{print $1}' || true)"
+git pull --ff-only origin main
+lock_hash_after="$(sha256sum package-lock.json 2>/dev/null | awk '{print $1}' || true)"
+
+if [[ "$lock_hash_before" != "$lock_hash_after" ]]; then
+  echo "package-lock.json mudou; instalando dependências..."
+  npm ci
+fi
+
+echo "Aplicação atualizada em: $app_dir"
