@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LacreTrack - Cadastrar equipamentos</title>
+    <meta name="theme-color" content="#101528">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
+    <link rel="stylesheet" href="/css/style.css?v=20261103-4">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="mobile-header"><a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a><button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button></header>
+      <aside class="sidebar">
+        <a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a>
+        <nav class="side-nav" aria-label="Navegação principal">
+          <a href="/">Visão geral</a>
+          <a class="active" href="/equipamentos.html">Cadastrar equipamento</a>
+          <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
+          <a href="/clientes.html">Clientes</a>
+          <a href="/equipamentos-genericos.html">Modelos genéricos</a>
+        </nav>
+        <div class="sidebar-footer">Controle de equipamentos</div>
+      </aside>
+      <main class="container page-content">
+      <header class="hero">
+        <p class="eyebrow">Cadastro</p>
+        <h1>Cadastrar equipamento</h1>
+        <p class="subtitle">Registre o equipamento em poucos passos. Os campos são adaptados ao modelo escolhido.</p>
+      </header>
+      <div id="mensagem" class="message" role="status"></div>
+      <section class="card">
+        <form id="equipamento-form" class="form-grid equipment-form">
+          <div class="form-section">
+            <span class="section-label">1. Equipamento</span>
+            <label>Cliente<select name="clienteId" id="cliente-select"><option value="">Sem cliente</option></select></label>
+            <label>Conjunto<select name="conjuntoId" id="conjunto-select" required disabled><option value="">Selecione primeiro o cliente</option></select></label>
+            <label>Modelo<select name="modeloId" id="modelo-select" required><option value="">Selecione um modelo</option></select></label>
+          </div>
+          <div id="partes-section" class="form-section hidden">
+            <span class="section-label">2. Características do equipamento</span>
+            <label id="caixa-comando-field" class="conditional hidden">Código da caixa de comando<input name="caixaComando" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
+            <label id="parte-mecanica-field" class="conditional hidden">Código da parte mecânica<input name="parteMecanica" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
+            <label id="painel-eletrico-field" class="conditional hidden">Código do painel elétrico<input name="painelEletrico" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
+            <label id="caixa-sensor-field" class="conditional hidden">Código da caixa do MCC<input name="caixaSensor" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
+            <label id="sensor-field" class="conditional hidden">Código do sensor<input name="sensor" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
+          </div>
+          <div class="form-section">
+            <span class="section-label">3. Registro visual <span class="optional">opcional</span></span>
+            <div class="media-grid">
+              <div id="foto-caixa-box" class="upload-box hidden"><span class="upload-icon">▣</span><strong>Foto da caixa de comando</strong><small>JPG, PNG ou WEBP · até 50 MB</small><label class="file-picker" for="foto-caixa-input">Escolher arquivo<input type="file" id="foto-caixa-input" name="fotoCaixa" accept="image/*"></label><button type="button" class="secondary camera-button" data-camera-mode="photo" data-camera-target="foto-caixa-input">Usar câmera</button></div>
+              <div id="foto-mecanica-box" class="upload-box hidden"><span class="upload-icon">▣</span><strong>Foto da parte mecânica</strong><small>JPG, PNG ou WEBP · até 50 MB</small><label class="file-picker" for="foto-mecanica-input">Escolher arquivo<input type="file" id="foto-mecanica-input" name="fotoMecanica" accept="image/*"></label><button type="button" class="secondary camera-button" data-camera-mode="photo" data-camera-target="foto-mecanica-input">Usar câmera</button></div>
+              <div id="foto-painel-box" class="upload-box hidden"><span class="upload-icon">▣</span><strong>Foto do painel elétrico</strong><small>JPG, PNG ou WEBP · até 50 MB</small><label class="file-picker" for="foto-painel-input">Escolher arquivo<input type="file" id="foto-painel-input" name="fotoPainel" accept="image/*"></label><button type="button" class="secondary camera-button" data-camera-mode="photo" data-camera-target="foto-painel-input">Usar câmera</button></div>
+              <div id="foto-caixa-sensor-box" class="upload-box hidden"><span class="upload-icon">▣</span><strong>Foto da caixa do MCC</strong><small>JPG, PNG ou WEBP · até 50 MB</small><label class="file-picker" for="foto-caixa-sensor-input">Escolher arquivo<input type="file" id="foto-caixa-sensor-input" name="fotoCaixaSensor" accept="image/*"></label><button type="button" class="secondary camera-button" data-camera-mode="photo" data-camera-target="foto-caixa-sensor-input">Usar câmera</button></div>
+              <div id="foto-sensor-box" class="upload-box hidden"><span class="upload-icon">▣</span><strong>Foto do sensor</strong><small>JPG, PNG ou WEBP · até 50 MB</small><label class="file-picker" for="foto-sensor-input">Escolher arquivo<input type="file" id="foto-sensor-input" name="fotoSensor" accept="image/*"></label><button type="button" class="secondary camera-button" data-camera-mode="photo" data-camera-target="foto-sensor-input">Usar câmera</button></div>
+              <div class="upload-box"><span class="upload-icon">▶</span><strong>Vídeo do conjunto completo</strong><small>Mostre o painel, o sensor e a caixa do MCC · MP4, MOV ou WEBM · até 50 MB</small><label class="file-picker" for="video-input">Escolher arquivo<input type="file" id="video-input" name="video" accept="video/*"></label><button type="button" class="secondary camera-button" data-camera-mode="video" data-camera-target="video-input">Gravar vídeo</button></div>
+            </div>
+            <div id="media-preview" class="media-preview"></div>
+          </div>
+          <div class="form-section">
+            <label>Observações<textarea name="observacoes" rows="3" placeholder="Inclua alguma informação importante..."></textarea></label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="submit-button">Cadastrar equipamento</button>
+            <button type="button" id="cancel-button" class="secondary hidden">Cancelar edição</button>
+          </div>
+        </form>
+      </section>
+      <dialog id="detalhes-dialog" class="details-dialog">
+        <button type="button" class="dialog-close" aria-label="Fechar">×</button>
+        <div id="detalhes-content"></div>
+      </dialog>
+      <dialog id="camera-dialog" class="camera-dialog">
+        <button type="button" class="dialog-close" id="camera-close" aria-label="Fechar câmera">×</button>
+        <h2 id="camera-title">Câmera</h2>
+        <video id="camera-video" autoplay muted playsinline></video>
+        <p id="camera-status" class="hint">Permita o acesso à câmera quando solicitado.</p>
+        <div class="form-actions">
+          <button type="button" id="camera-action">Capturar</button>
+          <button type="button" id="camera-cancel" class="secondary">Cancelar</button>
+        </div>
+      </dialog>
+      </main>
+    </div>
+    <div class="sidebar-overlay hidden"></div>
+    <script src="/js/navigation.js"></script>
+    <script src="/js/equipamentos.js"></script>
+  </body>
+</html>

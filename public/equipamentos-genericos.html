@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LacreTrack - Equipamentos genéricos</title>
+    <meta name="theme-color" content="#101528">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
+    <link rel="stylesheet" href="/css/style.css?v=20261103-4">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="mobile-header"><a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a><button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button></header>
+      <aside class="sidebar">
+        <a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a>
+        <nav class="side-nav" aria-label="Navegação principal">
+          <a href="/">Visão geral</a>
+          <a href="/equipamentos.html">Cadastrar equipamento</a>
+          <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
+          <a href="/clientes.html">Clientes</a>
+          <a class="active" href="/equipamentos-genericos.html">Modelos genéricos</a>
+        </nav>
+        <div class="sidebar-footer">Controle de equipamentos</div>
+      </aside>
+      <main class="container page-content">
+      <header class="hero">
+        <p class="eyebrow">Configuração</p>
+        <h1>Equipamentos genéricos</h1>
+        <p class="subtitle">Crie modelos e defina os campos que aparecerão no cadastro.</p>
+      </header>
+      <div id="mensagem" class="message" role="status"></div>
+      <section class="card">
+        <h2 id="form-title">Cadastrar modelo</h2>
+        <form id="modelo-form" class="form-grid">
+          <label>Nome do modelo<input name="nome" required placeholder="Ex.: Bomba hidráulica"></label>
+          <fieldset>
+            <legend>Partes que o modelo possui</legend>
+            <label class="check"><input name="temCaixaComando" type="checkbox"> Caixa de comando</label>
+            <label class="check"><input name="temParteMecanica" type="checkbox"> Parte mecânica</label>
+            <label class="check"><input name="temPainelEletrico" type="checkbox"> Painel elétrico (inclui sensor e caixa do MCC)</label>
+          </fieldset>
+          <div class="form-actions">
+            <button type="submit" id="modelo-submit">Cadastrar modelo</button>
+            <button type="button" id="modelo-cancel" class="secondary hidden">Cancelar edição</button>
+          </div>
+        </form>
+      </section>
+      <section class="card">
+        <h2>Modelos cadastrados</h2>
+        <p id="status">Carregando...</p>
+        <div id="modelos-list" class="equipment-list"></div>
+      </section>
+      </main>
+    </div>
+    <div class="sidebar-overlay hidden"></div>
+    <script src="/js/navigation.js"></script>
+    <script src="/js/equipamentos-genericos.js"></script>
+  </body>
+</html>

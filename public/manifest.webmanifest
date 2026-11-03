@@ -1,0 +1,25 @@
+{
+  "name": "LacreTrack",
+  "short_name": "LacreTrack",
+  "description": "Controle de equipamentos, clientes e mídias.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101528",
+  "theme_color": "#101528",
+  "icons": [
+    {
+      "src": "/icons/lacretrack-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/lacretrack-logo.png",
+      "sizes": "1152x768",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

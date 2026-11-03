@@ -1,22 +1,114 @@
 # LacreTrack
 
-## Atualizar no servidor
+Esqueleto inicial do sistema de controle de lacres e equipamentos.
 
-O script `update_app` atualiza a branch `main` sem sobrescrever alterações
-locais. Ele usa a autenticação Git já configurada no servidor e não armazena
-tokens no projeto.
+## Stack
 
-Depois de copiar o script para um diretório do `PATH`:
+- Node.js
+- Express
+- SQLite
+- HTML, CSS e JavaScript no frontend
+
+## Executar
 
 ```bash
-chmod +x /usr/local/bin/update_app
-export LACRETRACK_DIR=/caminho/para/LacreTrack
-update_app
+npm install
+npm run dev
 ```
 
-Para deixar a variável disponível em novas sessões, adicione o `export` ao
-`~/.bashrc` ou `~/.profile`. Também é possível informar o caminho diretamente:
+A aplicação ficará disponível em `http://localhost:3000`.
+
+## Instalar no Raspberry Pi
+
+No Raspberry Pi OS, depois de clonar o repositório, execute:
 
 ```bash
-update_app /caminho/para/LacreTrack
+chmod +x scripts/install-raspberry-pi.sh
+./scripts/install-raspberry-pi.sh
+```
+
+O script instala Node.js e as ferramentas necessárias para compilar o SQLite,
+cria `data/uploads/`, cria o `.env` a partir de `.env.example`, instala as
+dependências com `npm ci` e configura o serviço `lacretrack` no systemd.
+O banco `data/lacretrack.db`, os uploads e o `.env` são criados localmente e
+não são enviados para o Git.
+
+Para acompanhar o serviço:
+
+```bash
+sudo systemctl status lacretrack
+sudo journalctl -u lacretrack -f
+```
+
+Para abrir pelo celular na mesma rede, use o endereço IP do Raspberry Pi:
+`http://IP_DO_RASPBERRY:3000`.
+
+## Instalar como aplicativo
+
+O LacreTrack possui suporte a PWA. Em um navegador compatível, abra o sistema
+e use **Instalar aplicativo** ou **Adicionar à tela inicial** no menu do
+navegador. Para instalar no celular acessando o computador pela rede, use
+HTTPS; navegadores normalmente não permitem instalar PWA nem acessar a câmera
+por HTTP usando o IP local.
+
+O logotipo fornecido para o LacreTrack é usado no ícone do aplicativo e no
+cabeçalho das páginas.
+
+## Cadastro de equipamentos
+
+1. Cadastre um modelo genérico e marque as partes que ele possui:
+   **caixa de comando**, **parte mecânica**, **painel elétrico**, **caixa do
+   sensor** e/ou **sensor**. Quando o modelo for um painel elétrico, a parte
+   chamada “caixa do sensor” é apresentada como **caixa do MCC**.
+2. No cadastro do equipamento, selecione o modelo.
+3. O sistema exibirá somente os campos das partes marcadas no modelo.
+   Cada parte usa um código de exatamente 6 dígitos numéricos. O equipamento
+   não possui um código geral.
+4. A página de equipamentos permite cadastrar, consultar, visualizar, editar e
+   excluir os registros. Ao editar ou excluir, o envio salvo no Telegram é
+   removido e a versão atualizada é sincronizada.
+5. O cadastro aceita uma foto de cada parte selecionada e um vídeo único do
+   conjunto completo (painel, sensor e caixa do MCC), todos opcionais. As
+   fotos e o vídeo de cada equipamento são enviados juntos no mesmo álbum do
+   Telegram, identificados por parte. Durante a seleção ou edição, cada mídia
+   possui o botão **Remover**; ao salvar uma edição, o arquivo removido também
+   é apagado de `data/uploads/` depois que o registro é atualizado.
+   Em celulares acessados pela rede local via HTTP, os botões de câmera usam a
+   câmera nativa do seletor de arquivos. A câmera ao vivo dentro da página
+   exige HTTPS ou acesso por `localhost`.
+
+Os modelos ficam na tabela `modelos_equipamentos` e os equipamentos
+preenchidos ficam na tabela `equipamentos_cadastrados`. Os arquivos enviados
+são armazenados localmente em `data/uploads/`.
+
+## Clientes
+
+Na página **Clientes**, é possível cadastrar, editar e excluir clientes.
+No cadastro, você informa o nome e o código do cliente, por exemplo `its_001`.
+O cliente pode ter vários conjuntos de equipamentos, e cada conjunto também
+recebe um código informado por você, por exemplo `ETEN_001`. Cliente e conjunto
+são obrigatórios no cadastro de equipamentos. Assim, equipamentos do mesmo
+modelo podem ser distribuídos entre conjuntos diferentes. Os nomes e códigos
+do cliente e do conjunto são incluídos no envio para o Telegram.
+
+## Enviar para o Telegram
+
+Crie um bot pelo `@BotFather`, adicione o bot ao chat desejado e copie
+`.env.example` para `.env`. Preencha `TELEGRAM_BOT_TOKEN` com o token do bot
+e `TELEGRAM_CHAT_ID` com o ID do chat. Para enviar também para um grupo,
+crie o grupo no Telegram, adicione o bot como membro e preencha
+`TELEGRAM_GROUP_CHAT_ID` com o ID do grupo. O bot não cria o grupo nem
+adiciona pessoas automaticamente. A Home e a lista de equipamentos
+terão um botão **Telegram** para enviar o modelo, os códigos e as fotos
+separadas da caixa/mecânica, além do vídeo completo, agrupados em um único
+álbum quando houver mais de um arquivo. Quando o grupo estiver configurado,
+cada envio será feito para os dois destinos.
+
+## Estrutura
+
+```text
+database/   conexão e inicialização do SQLite
+public/     interface web
+routes/     rotas da API
+server.js   entrada do servidor
 ```

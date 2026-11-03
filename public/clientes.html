@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LacreTrack - Clientes</title>
+    <meta name="theme-color" content="#101528">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
+    <link rel="stylesheet" href="/css/style.css?v=20261103-4">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="mobile-header"><a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a><button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button></header>
+      <aside class="sidebar">
+        <a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a>
+        <nav class="side-nav" aria-label="Navegação principal">
+          <a href="/">Visão geral</a>
+          <a href="/equipamentos.html">Cadastrar equipamento</a>
+          <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
+          <a class="active" href="/clientes.html">Clientes</a>
+          <a href="/equipamentos-genericos.html">Modelos genéricos</a>
+        </nav>
+      </aside>
+      <main class="container page-content">
+        <header class="hero"><p class="eyebrow">Cadastros</p><h1>Clientes</h1><p class="subtitle">Cadastre os clientes que serão vinculados aos equipamentos e enviados ao Telegram.</p></header>
+        <div id="mensagem" class="message" role="status"></div>
+        <section class="card">
+          <form id="cliente-form" class="form-grid">
+            <label>Nome do cliente<input name="nome" required placeholder="Ex.: Itapissuma"></label>
+            <label>Código do cliente<input name="codigo" required placeholder="Ex.: its_001"></label>
+            <div class="form-actions"><button type="submit" id="cliente-submit">Cadastrar cliente</button><button type="button" id="cliente-cancel" class="secondary hidden">Cancelar</button></div>
+          </form>
+        </section>
+        <section class="card"><div class="list-heading"><h2>Clientes cadastrados</h2><p id="status">Carregando...</p></div><div id="clientes-list" class="equipment-list"></div></section>
+      </main>
+    </div>
+    <dialog id="conjunto-dialog" class="details-dialog">
+      <button type="button" class="dialog-close" id="conjunto-dialog-close" aria-label="Fechar">×</button>
+      <h2 id="conjunto-dialog-title">Novo conjunto</h2>
+      <form id="conjunto-form" class="form-grid">
+        <label>Código do conjunto<input name="codigo" required placeholder="Ex.: ETEN_001"></label>
+        <label>Nome do conjunto <span class="optional">(opcional)</span><input name="nome" placeholder="Ex.: Linha 1"></label>
+        <div class="form-actions">
+          <button type="submit">Salvar conjunto</button>
+          <button type="button" class="secondary" id="conjunto-dialog-cancel">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+    <div class="sidebar-overlay hidden"></div>
+    <script src="/js/navigation.js"></script><script src="/js/clientes.js"></script>
+  </body>
+</html>

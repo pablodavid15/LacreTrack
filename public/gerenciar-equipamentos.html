@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LacreTrack - Gerenciar equipamentos</title>
+    <meta name="theme-color" content="#101528">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
+    <link rel="stylesheet" href="/css/style.css?v=20261103-4">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="mobile-header"><a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a><button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button></header>
+      <aside class="sidebar">
+        <a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a>
+        <nav class="side-nav" aria-label="Navegação principal">
+          <a href="/">Visão geral</a>
+          <a href="/equipamentos.html">Cadastrar equipamento</a>
+          <a class="active" href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
+          <a href="/clientes.html">Clientes</a>
+          <a href="/equipamentos-genericos.html">Modelos genéricos</a>
+        </nav>
+        <div class="sidebar-footer">Controle de equipamentos</div>
+      </aside>
+      <main class="container page-content">
+        <header class="hero">
+          <p class="eyebrow">Gerenciamento</p>
+          <h1>Equipamentos cadastrados</h1>
+          <p class="subtitle">Visualize, edite, exclua ou envie os registros para o Telegram.</p>
+        </header>
+        <div id="mensagem" class="message" role="status"></div>
+        <div class="management-layout">
+        <aside class="client-tree card">
+          <div class="tree-heading"><strong>Clientes</strong><button type="button" id="limpar-arvore" class="tree-clear">Todos</button></div>
+          <div id="clientes-arvore" class="client-tree-list"></div>
+        </aside>
+        <section class="card management-content">
+          <div class="list-heading">
+            <p id="status">Carregando...</p>
+            <div class="management-filters">
+              <input id="busca-input" class="search-input" type="search" placeholder="Buscar por modelo ou código">
+              <select id="cliente-filtro" aria-label="Filtrar por cliente"><option value="">Todos os clientes</option></select>
+              <select id="conjunto-filtro" aria-label="Filtrar por conjunto" disabled><option value="">Todos os conjuntos</option></select>
+            </div>
+          </div>
+          <div class="bulk-toolbar">
+            <label class="select-all-label"><input id="selecionar-todos" type="checkbox"> Selecionar todos visíveis</label>
+            <span id="selecionados-status">0 selecionado(s)</span>
+            <button type="button" id="enviar-selecionados" class="telegram-button" disabled>📨 Enviar selecionados</button>
+            <button type="button" id="acoes-selecionados" class="secondary" disabled>⋯ Mais ações</button>
+          </div>
+          <div id="acoes-menu" class="bulk-actions-menu hidden">
+            <button type="button" id="excluir-selecionados" class="danger">🗑️ Excluir selecionados</button>
+          </div>
+          <div id="equipamentos-list" class="equipment-list"></div>
+        </section>
+        </div>
+      </main>
+    </div>
+    <div class="sidebar-overlay hidden"></div>
+    <script src="/js/navigation.js"></script>
+    <script src="/js/gerenciar-equipamentos.js"></script>
+  </body>
+</html>

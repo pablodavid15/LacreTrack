@@ -1,36 +1,103 @@
+require('dotenv').config();
 
 const express = require('express');
-const path = require('path');
+const os = require('node:os');
+const path = require('node:path');
 const db = require('./database/db');
+const apiRoutes = require('./routes');
 const equipamentosRoutes = require('./routes/equipamentos');
 
 const app = express();
-app.use('/api/equipamentos', equipamentosRoutes);
-const PORT = process.env.PORT || 3000;
+const port = process.env.PORT || 3000;
+const usarCores = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
 
+const cores = {
+  reset: '\x1b[0m',
+  cyan: '\x1b[36m',
+  green: '\x1b[32m',
+  yellow: '\x1b[33m',
+  red: '\x1b[31m',
+  gray: '\x1b[90m',
+  bold: '\x1b[1m'
+};
+
+function colorir(cor, texto) {
+  return usarCores ? `${cores[cor]}${texto}${cores.reset}` : texto;
+}
+
+function horaAtual() {
+  return new Date().toLocaleTimeString('pt-BR', { hour12: false });
+}
+
+function registrarRequisicao(req, res, next) {
+  const inicio = Date.now();
+
+  res.on('finish', () => {
+    if (res.statusCode >= 400) {
+      const ip = req.ip || req.socket.remoteAddress || 'desconhecido';
+      const duracao = Date.now() - inicio;
+      const emoji = res.statusCode >= 500 ? '🔴' : '🟡';
+      console.error(
+        `[${horaAtual()}] ${emoji} ${res.statusCode} ${req.method} ${req.originalUrl} ` +
+        `(IP: ${ip} | ${duracao}ms)`
+      );
+    }
+  });
+
+  next();
+}
+
+app.use(registrarRequisicao);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/uploads', express.static(path.join(__dirname, 'data', 'uploads')));
+app.use('/api', apiRoutes);
+app.use('/api/equipamentos', equipamentosRoutes);
 
-app.get('/api/status', (req, res) => {
-    db.get('SELECT 1 AS banco_ok', (err, row) => {
-        if (err) {
-            return res.status(500).json({
-                sistema: 'LacreTrack',
-                status: 'erro',
-                banco: 'indisponível'
-            });
-        }
+app.get('/api/status', (_req, res) => {
+  db.get('SELECT 1 AS banco_ok', (error, row) => {
+    if (error) {
+      return res.status(500).json({
+        sistema: 'LacreTrack',
+        status: 'erro',
+        banco: 'indisponivel'
+      });
+    }
 
-        res.json({
-            sistema: 'LacreTrack',
-            status: 'online',
-            banco: row ? 'conectado' : 'indisponível',
-            versao: '1.0.0'
-        });
+    return res.json({
+      sistema: 'LacreTrack',
+      status: 'online',
+      banco: row ? 'conectado' : 'indisponivel',
+      versao: '0.1.0'
     });
+  });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`LacreTrack disponível em http://localhost:${PORT}`);
+app.use((error, _req, res, _next) => {
+  console.error(`${colorir('red', `[${horaAtual()}] 🔴 ERRO`)} ${error.message}`);
+  if (error.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ erro: 'Cada arquivo pode ter no máximo 50 MB.' });
+  }
+  if (error.message && error.message.startsWith('Envie uma imagem')) {
+    return res.status(400).json({ erro: error.message });
+  }
+  return res.status(500).json({ erro: 'Não foi possível concluir o upload.' });
 });
+
+if (require.main === module) {
+  app.listen(port, () => {
+    console.log('');
+    console.log(colorir('bold', '🚀 === LacreTrack iniciado ==='));
+    console.log(`💻 Acesso local: ${colorir('cyan', `http://localhost:${port}`)}`);
+    const interfaces = Object.values(os.networkInterfaces())
+      .flat()
+      .filter((interfaceInfo) => interfaceInfo && interfaceInfo.family === 'IPv4' && !interfaceInfo.internal)
+      .map((interfaceInfo) => interfaceInfo.address);
+    console.log(`🌐 Acesso pela rede: ${colorir('cyan', interfaces.length ? interfaces.map((ip) => `http://${ip}:${port}`).join(', ') : 'nenhum IP de rede encontrado')}`);
+    console.log(colorir('gray', '📋 O terminal mostra apenas movimentações importantes e erros.'));
+    console.log('');
+  });
+}
+
+module.exports = app;
