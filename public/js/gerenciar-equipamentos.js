@@ -151,6 +151,7 @@ function renderizar() {
       atualizarSelecao();
     };
     const info = document.createElement('div');
+    info.className = 'equipment-info';
     const codigos = [
       equipamento.caixaComando ? `Caixa: ${equipamento.caixaComando}` : '',
       equipamento.parteMecanica ? `Mecânica: ${equipamento.parteMecanica}` : ''
@@ -166,7 +167,7 @@ function renderizar() {
       : 'Sem conjunto';
     info.innerHTML = `<strong>${equipamento.modelo}</strong><span>${cliente}</span><span>${conjunto}</span><span>${codigos || 'Sem códigos de partes'}</span>`;
     const midia = document.createElement('div');
-    midia.className = 'item-media';
+    midia.className = 'item-media equipment-media';
     [
       ['fotoCaixaUrl', 'Foto caixa'],
       ['fotoMecanicaUrl', 'Foto mecânica'],
@@ -184,7 +185,7 @@ function renderizar() {
       midia.appendChild(link);
     });
     const acoes = document.createElement('div');
-    acoes.className = 'item-actions';
+    acoes.className = 'item-actions equipment-actions';
     acoes.append(
       criarBotao('Editar', 'secondary', () => { window.location.href = `/equipamentos.html?editar=${equipamento.id}`; }),
       criarBotao('Excluir', 'danger', () => excluir(equipamento)),

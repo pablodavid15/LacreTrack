@@ -30,11 +30,17 @@ async function carregar() {
   lista.innerHTML = '';
   clientes.forEach((cliente) => {
     const item = document.createElement('article');
-    item.className = 'equipment-item';
-    const info = document.createElement('div');
+    item.className = 'equipment-item client-card';
+    const info = document.createElement('span');
+    info.className = 'client-info';
     info.innerHTML = `<strong>${cliente.nome}</strong><span>${cliente.codigo}</span>`;
+    const abrir = document.createElement('button');
+    abrir.type = 'button';
+    abrir.className = 'client-info-toggle';
+    abrir.setAttribute('aria-expanded', 'false');
+    abrir.appendChild(info);
     const acoes = document.createElement('div');
-    acoes.className = 'item-actions';
+    acoes.className = 'item-actions client-actions';
     const conjunto = document.createElement('button');
     conjunto.className = 'secondary';
     conjunto.textContent = 'Novo conjunto';
@@ -49,9 +55,16 @@ async function carregar() {
     excluir.onclick = () => excluirCliente(cliente);
     acoes.append(conjunto, editar, excluir);
     const conjuntos = document.createElement('div');
-    conjuntos.className = 'sub-list';
+    conjuntos.className = 'sub-list client-details hidden';
     conjuntos.textContent = 'Carregando conjuntos...';
-    item.append(info, acoes, conjuntos);
+    abrir.onclick = () => {
+      const aberto = !conjuntos.classList.contains('hidden');
+      conjuntos.classList.toggle('hidden', aberto);
+      acoes.classList.toggle('hidden', aberto);
+      abrir.setAttribute('aria-expanded', String(!aberto));
+      item.classList.toggle('client-card-open', !aberto);
+    };
+    item.append(abrir, acoes, conjuntos);
     carregarConjuntos(cliente.id, conjuntos);
     lista.appendChild(item);
   });

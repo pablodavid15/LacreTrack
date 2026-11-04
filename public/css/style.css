@@ -977,6 +977,27 @@ button:disabled {
   flex-shrink: 0;
 }
 
+.equipment-info {
+  flex: 1 1 230px;
+  min-width: 180px;
+}
+
+.equipment-media {
+  flex: 1 1 260px;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.equipment-actions {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+
+.equipment-actions button {
+  white-space: nowrap;
+}
+
 .sub-list {
   grid-column: 1 / -1;
   padding-top: 0.75rem;
@@ -990,6 +1011,51 @@ button:disabled {
   gap: 0.75rem;
   padding: 0.45rem 0;
   align-items: center;
+}
+
+.client-card {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto;
+  align-items: center;
+}
+
+.client-info-toggle {
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+}
+
+.client-info-toggle:hover {
+  background: transparent;
+  transform: none;
+}
+
+.client-actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.client-details {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.client-card-open {
+  align-items: start;
+}
+
+.client-card-open .client-actions {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-content: flex-start;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.client-card-open .client-details {
+  grid-row: 3;
 }
 
 .equipment-form {
@@ -1144,5 +1210,38 @@ button:disabled {
 
   .item-actions .telegram-button {
     grid-column: 1 / -1;
+  }
+
+  .equipment-info,
+  .equipment-media,
+  .equipment-actions {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .equipment-actions {
+    justify-content: stretch;
+  }
+
+  .client-card {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .client-actions,
+  .client-card-open .client-actions {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: stretch;
+  }
+
+  .client-actions button {
+    flex: 1 1 100%;
+  }
+
+  .client-details,
+  .client-card-open .client-details {
+    grid-column: 1;
+    grid-row: auto;
   }
 }
