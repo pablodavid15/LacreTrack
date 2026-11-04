@@ -66,6 +66,17 @@ chmod +x update_app
 ./update_app
 ```
 
+Após executar o instalador do Raspberry, o comando também fica disponível
+globalmente:
+
+```bash
+update_app
+```
+
+Ele pode ser executado de qualquer pasta e atualiza o projeto instalado pelo
+script. Para instalações manuais ou múltiplos projetos, informe o projeto e o
+serviço:
+
 O script cancela a atualização se houver alterações rastreadas locais, baixa
 a versão mais recente da branch `main`, instala as dependências e reinicia o
 serviço `lacretrack`. Ele também pode ficar em uma pasta central de scripts.

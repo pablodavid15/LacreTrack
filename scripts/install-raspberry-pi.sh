@@ -46,6 +46,14 @@ fi
 echo "==> Instalando dependências do package-lock.json..."
 npm ci --omit=dev
 
+echo "==> Instalando comando global update_app..."
+GLOBAL_UPDATE="/usr/local/bin/update_app"
+sudo tee "${GLOBAL_UPDATE}" >/dev/null <<EOF
+#!/usr/bin/env bash
+exec "${PROJECT_DIR}/update_app" "${PROJECT_DIR}" "${SERVICE_NAME}"
+EOF
+sudo chmod +x "${GLOBAL_UPDATE}"
+
 echo "==> Inicializando banco e verificando a aplicação..."
 node -e "require('./database/db'); setTimeout(() => process.exit(0), 1000)"
 
