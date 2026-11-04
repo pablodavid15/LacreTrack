@@ -68,7 +68,18 @@ chmod +x update_app
 
 O script cancela a atualização se houver alterações rastreadas locais, baixa
 a versão mais recente da branch `main`, instala as dependências e reinicia o
-serviço `lacretrack`.
+serviço `lacretrack`. Ele também pode ficar em uma pasta central de scripts.
+Nesse caso, informe a pasta do projeto como primeiro argumento e o nome do
+serviço como segundo argumento:
+
+```bash
+sudo chmod +x /srv/scripts/update_app
+/srv/scripts/update_app /srv/LacreTrack lacretrack
+```
+
+O segundo argumento é opcional quando o serviço se chama `lacretrack`.
+O projeto informado precisa ser um clone Git e não pode ter alterações
+rastreadas locais pendentes.
 
 ## Instalar como aplicativo
 

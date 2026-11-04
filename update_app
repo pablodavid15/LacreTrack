@@ -2,8 +2,16 @@
 # Atualiza somente o código; .env, banco e uploads permanecem locais.
 set -Eeuo pipefail
 
-PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SERVICE_NAME="lacretrack"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="${1:-${SCRIPT_DIR}}"
+SERVICE_NAME="${2:-lacretrack}"
+
+if [[ ! -d "${PROJECT_DIR}" ]]; then
+  echo "Projeto não encontrado: ${PROJECT_DIR}"
+  exit 1
+fi
+
+PROJECT_DIR="$(cd "${PROJECT_DIR}" && pwd)"
 
 if [[ "${EUID}" -eq 0 ]]; then
   echo "Execute este script como o usuário que instalou o LacreTrack, sem sudo."
