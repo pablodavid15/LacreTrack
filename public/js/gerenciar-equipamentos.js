@@ -167,9 +167,22 @@ function renderizar() {
     info.innerHTML = `<strong>${equipamento.modelo}</strong><span>${cliente}</span><span>${conjunto}</span><span>${codigos || 'Sem códigos de partes'}</span>`;
     const midia = document.createElement('div');
     midia.className = 'item-media';
-    if (equipamento.fotoCaixaUrl) midia.innerHTML += `<a href="${equipamento.fotoCaixaUrl}" target="_blank" rel="noreferrer">Foto caixa</a>`;
-    if (equipamento.fotoMecanicaUrl) midia.innerHTML += `<a href="${equipamento.fotoMecanicaUrl}" target="_blank" rel="noreferrer">Foto mecânica</a>`;
-    if (equipamento.videoUrl) midia.innerHTML += `<a href="${equipamento.videoUrl}" target="_blank" rel="noreferrer">Vídeo</a>`;
+    [
+      ['fotoCaixaUrl', 'Foto caixa'],
+      ['fotoMecanicaUrl', 'Foto mecânica'],
+      ['fotoPainelUrl', 'Foto painel'],
+      ['fotoCaixaSensorUrl', 'Foto caixa MCC'],
+      ['fotoSensorUrl', 'Foto sensor'],
+      ['videoUrl', 'Vídeo']
+    ].forEach(([campo, nome]) => {
+      if (!equipamento[campo]) return;
+      const link = document.createElement('a');
+      link.href = equipamento[campo];
+      link.textContent = nome;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      midia.appendChild(link);
+    });
     const acoes = document.createElement('div');
     acoes.className = 'item-actions';
     acoes.append(

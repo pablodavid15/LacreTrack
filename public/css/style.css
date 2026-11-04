@@ -552,6 +552,18 @@ button:disabled {
 .media-preview-item span {
   max-width: 140px;
   color: var(--muted);
+}
+
+.media-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.media-action {
+  text-decoration: none;
+  font-size: 0.78rem;
+  padding: 0.35rem 0.5rem;
   font-size: 0.78rem;
   overflow-wrap: anywhere;
 }

@@ -195,7 +195,21 @@ function mostrarPreview() {
       campo.value = '1';
       cartao.remove();
     };
-    cartao.append(elemento, legenda, remover);
+    const acoes = document.createElement('div');
+    acoes.className = 'media-preview-actions';
+    const abrir = document.createElement('a');
+    abrir.href = url;
+    abrir.target = '_blank';
+    abrir.rel = 'noreferrer';
+    abrir.className = 'secondary media-action';
+    abrir.textContent = 'Abrir';
+    const baixar = document.createElement('a');
+    baixar.href = url;
+    baixar.download = arquivo?.name || `${chave}.${eVideo ? 'mp4' : 'jpg'}`;
+    baixar.className = 'secondary media-action';
+    baixar.textContent = 'Baixar';
+    acoes.append(abrir, baixar, remover);
+    cartao.append(elemento, legenda, acoes);
     mediaPreview.appendChild(cartao);
   });
 }
