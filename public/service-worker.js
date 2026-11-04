@@ -3,7 +3,7 @@ const CACHE_NAME = 'lacretrack-static-v5';
 const APP_SHELL = [
   '/',
   '/index.html',
-  '/css/style.css?v=20261103-4',
+  '/css/style.css?v=20261103-5',
   '/js/navigation.js',
   '/js/home.js',
   '/manifest.webmanifest',
