@@ -903,6 +903,7 @@ router.put('/:id', upload.fields([
               registrarMovimentacao('✏️', 'EQUIPAMENTO ATUALIZADO', `id ${req.params.id} | Telegram sincronizado`);
               return res.json({ mensagem: 'Equipamento atualizado e Telegram sincronizado.' });
             } catch (syncError) {
+              console.error(`[Telegram] Falha ao sincronizar equipamento ${req.params.id}: ${syncError.message}`);
               return enviarErro(res, 502, `Equipamento atualizado, mas o Telegram não foi sincronizado: ${syncError.message}`);
             }
           }
@@ -1018,6 +1019,7 @@ router.post('/:id/telegram', (req, res) => {
         registrarMovimentacao('📨', 'EQUIPAMENTO ENVIADO AO TELEGRAM', `id ${req.params.id}`);
         return res.json({ mensagem: 'Informações enviadas para o Telegram.' });
       } catch (envioError) {
+        console.error(`[Telegram] Falha ao enviar equipamento ${req.params.id}: ${envioError.message}`);
         return enviarErro(res, 502, envioError.message);
       }
     }
