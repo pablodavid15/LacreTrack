@@ -18,6 +18,18 @@ npm run dev
 
 A aplicação ficará disponível em `http://localhost:3000`.
 
+O tamanho máximo de cada foto ou vídeo é configurável pela variável
+`MAX_UPLOAD_MB` no `.env` e o padrão é 200 MB. Arquivos maiores podem ser
+armazenados e visualizados pelo LacreTrack, mas o envio ao Telegram depende
+do limite aceito pela API do Telegram. O sistema usa `TELEGRAM_MAX_FILE_MB=50`
+para não tentar enviar mídias acima do limite; nesse caso, as demais mídias
+são enviadas e a legenda informa qual arquivo ficou somente no armazenamento
+local. Com `TELEGRAM_COMPRESS_VIDEO=true`, vídeos maiores são comprimidos
+automaticamente em um arquivo temporário somente para o envio; o vídeo
+original não é alterado. O FFmpeg é necessário. No Raspberry Pi ele é
+instalado pelo script de instalação. No Windows, instale o FFmpeg e deixe o
+comando `ffmpeg` disponível no PATH.
+
 ## Instalar no Raspberry Pi
 
 No Raspberry Pi OS, depois de clonar o repositório, execute:
@@ -42,6 +54,21 @@ sudo journalctl -u lacretrack -f
 
 Para abrir pelo celular na mesma rede, use o endereço IP do Raspberry Pi:
 `http://IP_DO_RASPBERRY:3000`.
+
+### Atualizar pelo Git
+
+Depois que uma nova versão for publicada no GitHub, atualize o Raspberry Pi
+sem alterar o `.env`, o banco ou os uploads:
+
+```bash
+cd ~/LacreTrack
+chmod +x update_app
+./update_app
+```
+
+O script cancela a atualização se houver alterações rastreadas locais, baixa
+a versão mais recente da branch `main`, instala as dependências e reinicia o
+serviço `lacretrack`.
 
 ## Instalar como aplicativo
 

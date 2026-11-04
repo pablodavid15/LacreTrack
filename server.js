@@ -77,7 +77,8 @@ app.get('/api/status', (_req, res) => {
 app.use((error, _req, res, _next) => {
   console.error(`${colorir('red', `[${horaAtual()}] 🔴 ERRO`)} ${error.message}`);
   if (error.code === 'LIMIT_FILE_SIZE') {
-    return res.status(413).json({ erro: 'Cada arquivo pode ter no máximo 50 MB.' });
+    const limite = Math.max(1, Number.parseInt(process.env.MAX_UPLOAD_MB || '200', 10) || 200);
+    return res.status(413).json({ erro: `Cada arquivo pode ter no máximo ${limite} MB.` });
   }
   if (error.message && error.message.startsWith('Envie uma imagem')) {
     return res.status(400).json({ erro: error.message });

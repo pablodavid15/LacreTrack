@@ -18,7 +18,7 @@ fi
 echo "==> Instalando ferramentas do sistema..."
 sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-  nodejs npm python3 make g++ build-essential libsqlite3-dev
+  nodejs npm python3 make g++ build-essential libsqlite3-dev ffmpeg
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js não foi instalado corretamente."

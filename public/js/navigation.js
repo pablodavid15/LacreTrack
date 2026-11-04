@@ -1,3 +1,4 @@
+
 const menuToggle = document.querySelector('.menu-toggle');
 const sidebar = document.querySelector('.sidebar');
 const overlay = document.querySelector('.sidebar-overlay');
@@ -5,7 +6,7 @@ const collapseButton = document.createElement('button');
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/service-worker.js?v=20261103-4').catch((error) => {
+    navigator.serviceWorker.register('/service-worker.js?v=20261103-5').catch((error) => {
       console.error('Não foi possível ativar o modo aplicativo:', error);
     });
   });

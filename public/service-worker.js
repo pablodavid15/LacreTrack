@@ -1,11 +1,13 @@
-const CACHE_NAME = 'lacretrack-static-v4';
+const CACHE_NAME = 'lacretrack-static-v5';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/css/style.css?v=20261103-4',
   '/js/navigation.js',
   '/js/home.js',
-  '/manifest.webmanifest'
+  '/manifest.webmanifest',
+  '/icons/lacretrack-icon-192.png',
+  '/icons/lacretrack-icon.png'
 ];
 
 self.addEventListener('install', (event) => {

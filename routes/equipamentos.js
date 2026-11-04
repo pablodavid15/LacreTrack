@@ -1,12 +1,21 @@
 const express = require('express');
 const crypto = require('node:crypto');
+const os = require('node:os');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { promisify } = require('node:util');
 const multer = require('multer');
 const db = require('../database/db');
 
 const router = express.Router();
 const uploadDirectory = path.join(__dirname, '..', 'data', 'uploads');
+const maxUploadMegabytes = Math.max(1, Number.parseInt(process.env.MAX_UPLOAD_MB || '200', 10) || 200);
+const maxUploadBytes = maxUploadMegabytes * 1024 * 1024;
+const telegramMaxFileMegabytes = Math.max(1, Number.parseInt(process.env.TELEGRAM_MAX_FILE_MB || '50', 10) || 50);
+const telegramMaxFileBytes = telegramMaxFileMegabytes * 1024 * 1024;
+const compressVideosForTelegram = process.env.TELEGRAM_COMPRESS_VIDEO !== 'false';
+const execFileAsync = promisify(execFile);
 fs.mkdirSync(uploadDirectory, { recursive: true });
 
 function registrarMovimentacao(emoji, acao, detalhes) {
@@ -24,7 +33,7 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 50 * 1024 * 1024 },
+  limits: { fileSize: maxUploadBytes },
   fileFilter: (_req, file, callback) => {
     const permitido = file.fieldname === 'video'
       ? file.mimetype.startsWith('video/')
@@ -58,6 +67,35 @@ async function telegramRequest(method, body) {
   return dados.result;
 }
 
+async function comprimirVideoParaTelegram(arquivo) {
+  if (!compressVideosForTelegram || !arquivo || fs.statSync(arquivo).size <= telegramMaxFileBytes) {
+    return null;
+  }
+
+  const ffmpegPath = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+  const temporario = path.join(os.tmpdir(), `lacretrack-telegram-${crypto.randomUUID()}.mp4`);
+  try {
+    for (const crf of ['28', '32', '36']) {
+      await execFileAsync(ffmpegPath, [
+        '-y', '-i', arquivo,
+        '-vf', 'scale=1280:-2:force_original_aspect_ratio=decrease',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf,
+        '-c:a', 'aac', '-b:a', '96k',
+        '-movflags', '+faststart',
+        temporario
+      ], { windowsHide: true, maxBuffer: 1024 * 1024 * 4 });
+      if (fs.statSync(temporario).size <= telegramMaxFileBytes) return temporario;
+    }
+    throw new Error(`Não foi possível comprimir o vídeo para menos de ${telegramMaxFileMegabytes} MB.`);
+  } catch (error) {
+    fs.rmSync(temporario, { force: true });
+    if (error.code === 'ENOENT') {
+      throw new Error('FFmpeg não está instalado. Instale o FFmpeg para enviar vídeos grandes automaticamente.');
+    }
+    throw error;
+  }
+}
+
 function destinosTelegram() {
   const destinos = [process.env.TELEGRAM_CHAT_ID, process.env.TELEGRAM_GROUP_CHAT_ID]
     .map((chatId) => String(chatId || '').trim())
@@ -65,7 +103,7 @@ function destinosTelegram() {
   return [...new Set(destinos)];
 }
 
-async function enviarParaChatTelegram(equipamento, chatId) {
+async function enviarParaChatTelegram(equipamento, chatId, videoTelegram) {
   const linhas = [
     equipamento.clienteCodigo ? `Cliente: ${equipamento.clienteNome} (${equipamento.clienteCodigo})` : null,
     equipamento.conjuntoCodigo ? `Conjunto: ${equipamento.conjuntoNome || ''} (${equipamento.conjuntoCodigo})` : null,
@@ -79,7 +117,7 @@ async function enviarParaChatTelegram(equipamento, chatId) {
   const legenda = linhas.join('\n');
   const fotoCaixa = arquivoDoEquipamento(equipamento.fotoCaixaUrl);
   const fotoMecanica = arquivoDoEquipamento(equipamento.fotoMecanicaUrl);
-  const video = arquivoDoEquipamento(equipamento.videoUrl);
+  const video = videoTelegram || arquivoDoEquipamento(equipamento.videoUrl);
   const arquivos = [
     fotoCaixa ? { arquivo: fotoCaixa, tipo: 'photo', legenda: 'Foto: caixa de comando' } : null,
     fotoMecanica ? { arquivo: fotoMecanica, tipo: 'photo', legenda: 'Foto: parte mecânica' } : null,
@@ -88,39 +126,44 @@ async function enviarParaChatTelegram(equipamento, chatId) {
     arquivoDoEquipamento(equipamento.fotoSensorUrl) ? { arquivo: arquivoDoEquipamento(equipamento.fotoSensorUrl), tipo: 'photo', legenda: 'Foto: sensor' } : null,
     video ? { arquivo: video, tipo: 'video', legenda: 'Vídeo do conjunto completo (painel, sensor e caixa do MCC)' } : null
   ].filter(Boolean);
+  const arquivosEnviaveis = arquivos.filter((item) => fs.statSync(item.arquivo).size <= telegramMaxFileBytes);
+  const arquivosExcedentes = arquivos.filter((item) => !arquivosEnviaveis.includes(item));
+  const legendaFinal = arquivosExcedentes.length
+    ? `${legenda}\n\nMídia não enviada ao Telegram por exceder ${telegramMaxFileMegabytes} MB: ${arquivosExcedentes.map((item) => item.legenda.toLowerCase()).join(', ')}.`
+    : legenda;
 
-  if (arquivos.length > 1) {
+  if (arquivosEnviaveis.length > 1) {
     const form = new FormData();
     form.append('chat_id', chatId);
-    const media = arquivos.map((item, index) => {
+    const media = arquivosEnviaveis.map((item, index) => {
       const anexo = `arquivo${index}`;
       const entrada = {
         type: item.tipo,
         media: `attach://${anexo}`
       };
-      if (index === 0) entrada.caption = legenda;
+      if (index === 0) entrada.caption = legendaFinal;
       return entrada;
     });
     form.append('media', JSON.stringify(media));
-    arquivos.forEach((item, index) => {
+    arquivosEnviaveis.forEach((item, index) => {
       const mime = item.tipo === 'photo' ? 'image/*' : 'video/*';
       form.append(`arquivo${index}`, new Blob([fs.readFileSync(item.arquivo)], { type: mime }), path.basename(item.arquivo));
     });
     const mensagens = await telegramRequest('sendMediaGroup', form);
     return mensagens.map((mensagem) => mensagem.message_id);
-  } else if (arquivos.length === 1) {
-    const item = arquivos[0];
+  } else if (arquivosEnviaveis.length === 1) {
+    const item = arquivosEnviaveis[0];
     const form = new FormData();
     const anexo = item.tipo === 'photo' ? 'photo' : 'video';
     form.append('chat_id', chatId);
-    form.append('caption', `${legenda}\n${item.legenda}`);
+    form.append('caption', `${legendaFinal}\n${item.legenda}`);
     form.append(anexo, new Blob([fs.readFileSync(item.arquivo)], {
       type: item.tipo === 'photo' ? 'image/*' : 'video/*'
     }), path.basename(item.arquivo));
     const mensagem = await telegramRequest(item.tipo === 'photo' ? 'sendPhoto' : 'sendVideo', form);
     return [mensagem.message_id];
   }
-  const form = new URLSearchParams({ chat_id: chatId, text: legenda });
+  const form = new URLSearchParams({ chat_id: chatId, text: legendaFinal });
   const mensagem = await telegramRequest('sendMessage', form);
   return [mensagem.message_id];
 }
@@ -131,12 +174,18 @@ async function enviarParaTelegram(equipamento) {
   if (!token || !process.env.TELEGRAM_CHAT_ID) {
     throw new Error('Configure TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID no arquivo .env.');
   }
+  const videoOriginal = arquivoDoEquipamento(equipamento.videoUrl);
+  const videoTelegram = await comprimirVideoParaTelegram(videoOriginal);
   const mensagens = [];
-  for (const chatId of chatIds) {
-    const ids = await enviarParaChatTelegram(equipamento, chatId);
-    mensagens.push(...ids.map((messageId) => ({ chatId, messageId })));
+  try {
+    for (const chatId of chatIds) {
+      const ids = await enviarParaChatTelegram(equipamento, chatId, videoTelegram);
+      mensagens.push(...ids.map((messageId) => ({ chatId, messageId })));
+    }
+    return mensagens;
+  } finally {
+    if (videoTelegram) fs.rmSync(videoTelegram, { force: true });
   }
-  return mensagens;
 }
 
 async function apagarMensagensTelegram(ids) {
