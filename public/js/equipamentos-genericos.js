@@ -1,3 +1,4 @@
+// Tela de modelos: define quais partes cada tipo de equipamento possui.
 const form = document.querySelector('#modelo-form');
 const lista = document.querySelector('#modelos-list');
 const status = document.querySelector('#status');

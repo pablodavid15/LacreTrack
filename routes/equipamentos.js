@@ -8,6 +8,7 @@ const { promisify } = require('node:util');
 const multer = require('multer');
 const db = require('../database/db');
 
+// Este módulo concentra cadastros, uploads, sincronização e envio ao Telegram.
 const router = express.Router();
 const uploadDirectory = path.join(__dirname, '..', 'data', 'uploads');
 const maxUploadMegabytes = Math.max(1, Number.parseInt(process.env.MAX_UPLOAD_MB || '200', 10) || 200);
@@ -32,6 +33,7 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({
+  // Os arquivos são guardados no Raspberry/PC; o banco armazena somente as URLs.
   storage,
   limits: { fileSize: maxUploadBytes },
   fileFilter: (_req, file, callback) => {
@@ -50,6 +52,7 @@ function arquivoDoEquipamento(url) {
 }
 
 async function telegramRequest(method, body) {
+  // Centraliza chamadas à Bot API e transforma respostas de erro em mensagens úteis.
   const resposta = await fetch(
     `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`,
     { method: 'POST', body }
@@ -68,6 +71,7 @@ async function telegramRequest(method, body) {
 }
 
 async function comprimirVideoParaTelegram(arquivo) {
+  // Gera uma cópia temporária menor; o vídeo original nunca é sobrescrito.
   if (!compressVideosForTelegram || !arquivo || fs.statSync(arquivo).size <= telegramMaxFileBytes) {
     return null;
   }
@@ -97,6 +101,7 @@ async function comprimirVideoParaTelegram(arquivo) {
 }
 
 function destinosTelegram() {
+  // O primeiro destino é o chat principal; o segundo é opcional e representa o grupo.
   const destinos = [process.env.TELEGRAM_CHAT_ID, process.env.TELEGRAM_GROUP_CHAT_ID]
     .map((chatId) => String(chatId || '').trim())
     .filter(Boolean);
@@ -104,6 +109,7 @@ function destinosTelegram() {
 }
 
 async function enviarParaChatTelegram(equipamento, chatId, videoTelegram) {
+  // Monta legenda e mídias de um equipamento para um destino específico.
   const linhas = [
     equipamento.clienteCodigo ? `Cliente: ${equipamento.clienteNome} (${equipamento.clienteCodigo})` : null,
     equipamento.conjuntoCodigo ? `Conjunto: ${equipamento.conjuntoNome || ''} (${equipamento.conjuntoCodigo})` : null,
@@ -169,6 +175,7 @@ async function enviarParaChatTelegram(equipamento, chatId, videoTelegram) {
 }
 
 async function enviarParaTelegram(equipamento) {
+  // Repete o mesmo envio para cada chat configurado e guarda os IDs por destino.
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatIds = destinosTelegram();
   if (!token || !process.env.TELEGRAM_CHAT_ID) {
@@ -189,6 +196,7 @@ async function enviarParaTelegram(equipamento) {
 }
 
 async function apagarMensagensTelegram(ids) {
+  // Remove mensagens antigas antes de sincronizar uma edição ou excluir equipamento.
   if (!ids?.length || !process.env.TELEGRAM_BOT_TOKEN) return;
   for (const item of ids) {
     const chatId = typeof item === 'object' ? item.chatId : process.env.TELEGRAM_CHAT_ID;
@@ -216,6 +224,7 @@ function idsTelegram(equipamento) {
 }
 
 function verificarCodigosDisponiveis(codigos, equipamentoId, callback) {
+  // Impede códigos repetidos dentro do equipamento e em outros equipamentos.
   const valores = Object.entries(codigos)
     .map(([tipo, valor]) => ({ tipo, valor: String(valor || '').trim() }))
     .filter((item) => item.valor);

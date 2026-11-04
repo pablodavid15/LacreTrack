@@ -1,5 +1,7 @@
 require('dotenv').config();
 
+// Ponto de entrada da aplicação: configura o Express, arquivos estáticos,
+// APIs e o tratamento centralizado de erros.
 const express = require('express');
 const os = require('node:os');
 const path = require('node:path');
@@ -8,6 +10,7 @@ const apiRoutes = require('./routes');
 const equipamentosRoutes = require('./routes/equipamentos');
 
 const app = express();
+// O servidor aceita PORT pelo .env para funcionar tanto no PC quanto no Raspberry.
 const port = process.env.PORT || 3000;
 const usarCores = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
 
@@ -22,6 +25,7 @@ const cores = {
 };
 
 function colorir(cor, texto) {
+  // Mantém os logs legíveis em terminais que não suportam códigos ANSI.
   return usarCores ? `${cores[cor]}${texto}${cores.reset}` : texto;
 }
 
@@ -30,6 +34,7 @@ function horaAtual() {
 }
 
 function registrarRequisicao(req, res, next) {
+  // Registra apenas falhas HTTP para evitar excesso de logs em produção.
   const inicio = Date.now();
 
   res.on('finish', () => {
@@ -50,12 +55,14 @@ function registrarRequisicao(req, res, next) {
 app.use(registrarRequisicao);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+// O frontend é servido pelo mesmo processo que recebe os uploads e chama o Telegram.
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'data', 'uploads')));
 app.use('/api', apiRoutes);
 app.use('/api/equipamentos', equipamentosRoutes);
 
 app.get('/api/status', (_req, res) => {
+  // Endpoint simples usado para confirmar que o processo e o SQLite estão ativos.
   db.get('SELECT 1 AS banco_ok', (error, row) => {
     if (error) {
       return res.status(500).json({
@@ -75,6 +82,7 @@ app.get('/api/status', (_req, res) => {
 });
 
 app.use((error, _req, res, _next) => {
+  // Converte erros de upload e falhas inesperadas em respostas compreensíveis.
   console.error(`${colorir('red', `[${horaAtual()}] 🔴 ERRO`)} ${error.message}`);
   if (error.code === 'LIMIT_FILE_SIZE') {
     const limite = Math.max(1, Number.parseInt(process.env.MAX_UPLOAD_MB || '200', 10) || 200);

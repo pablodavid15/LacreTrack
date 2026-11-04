@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Instala o ambiente do LacreTrack e registra o serviço no systemd.
 set -Eeuo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

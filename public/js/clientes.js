@@ -1,3 +1,4 @@
+// Controla clientes e seus conjuntos, incluindo os diálogos de cadastro/edição.
 const form = document.querySelector('#cliente-form');
 const lista = document.querySelector('#clientes-list');
 const status = document.querySelector('#status');

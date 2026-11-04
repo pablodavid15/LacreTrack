@@ -1,3 +1,4 @@
+// Formulário de equipamentos: valida códigos, seleciona mídias e controla câmera.
 const form = document.querySelector('#equipamento-form');
 const modeloSelect = document.querySelector('#modelo-select');
 const clienteSelect = document.querySelector('#cliente-select');

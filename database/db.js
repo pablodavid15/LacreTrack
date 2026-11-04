@@ -2,12 +2,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const sqlite3 = require('sqlite3').verbose();
 
+// Dados persistentes ficam fora do código para não serem enviados ao Git.
 const dataDirectory = path.join(__dirname, '..', 'data');
 fs.mkdirSync(dataDirectory, { recursive: true });
 
 const database = new sqlite3.Database(path.join(dataDirectory, 'lacretrack.db'));
 
 database.serialize(() => {
+  // Tabela legada mantida para compatibilidade com instalações antigas.
   database.run(`
     CREATE TABLE IF NOT EXISTS equipamentos (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -32,6 +34,7 @@ database.serialize(() => {
     )
   `);
 
+  // Clientes agrupam conjuntos; conjuntos agrupam os equipamentos cadastrados.
   database.run(`
     CREATE TABLE IF NOT EXISTS clientes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -78,6 +81,7 @@ database.serialize(() => {
     )
   `);
 
+  // Migrações incrementais permitem atualizar instalações existentes sem apagar dados.
   database.all('PRAGMA table_info(equipamentos_cadastrados)', (error, columns) => {
     if (error) {
       console.error('Não foi possível verificar a estrutura dos equipamentos:', error.message);

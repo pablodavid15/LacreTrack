@@ -1,3 +1,4 @@
+// Carrega a visão geral e reutiliza as ações da API de equipamentos.
 const lista = document.querySelector('#equipamentos-list');
 const status = document.querySelector('#status');
 const buscaInput = document.querySelector('#busca-input');

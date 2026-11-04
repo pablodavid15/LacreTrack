@@ -1,3 +1,4 @@
+// Lista administrativa: filtros, seleção em lote, edição, exclusão e Telegram.
 const lista = document.querySelector('#equipamentos-list');
 const status = document.querySelector('#status');
 const mensagem = document.querySelector('#mensagem');

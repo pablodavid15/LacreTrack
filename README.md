@@ -138,4 +138,43 @@ database/   conexão e inicialização do SQLite
 public/     interface web
 routes/     rotas da API
 server.js   entrada do servidor
+scripts/    instalação do Raspberry Pi
+update_app  atualização segura pelo Git
 ```
+
+## Mapa do código
+
+- `server.js`: inicializa o Express, serve o frontend, expõe uploads e
+  registra o endpoint de saúde da aplicação.
+- `database/db.js`: cria o SQLite e executa migrações incrementais das tabelas.
+- `routes/index.js`: contém rotas gerais da API.
+- `routes/equipamentos.js`: implementa clientes, conjuntos, modelos,
+  equipamentos, validação de códigos, uploads, exclusão de mídias e Telegram.
+- `public/index.html` e `public/js/home.js`: visão geral e ações rápidas.
+- `public/clientes.html` e `public/js/clientes.js`: clientes e conjuntos.
+- `public/equipamentos-genericos.html` e
+  `public/js/equipamentos-genericos.js`: modelos de equipamento.
+- `public/equipamentos.html` e `public/js/equipamentos.js`: cadastro, edição,
+  câmera e pré-visualização de fotos/vídeos.
+- `public/gerenciar-equipamentos.html` e
+  `public/js/gerenciar-equipamentos.js`: filtros, seleção em lote e ações
+  administrativas.
+- `public/js/navigation.js`: menu responsivo, preferência da sidebar e
+  registro do service worker.
+- `public/manifest.webmanifest`: nome, ícones e configurações de instalação
+  do PWA.
+- `public/service-worker.js`: cache do shell do PWA; APIs e uploads ficam
+  sempre fora do cache.
+- `scripts/install-raspberry-pi.sh`: instala Node.js, FFmpeg, dependências e
+  o serviço systemd.
+- `update_app`: baixa a versão do Git, instala dependências e reinicia o
+  serviço sem alterar `.env`, banco ou uploads.
+
+## Scripts do package.json
+
+- `npm start`: inicia o servidor em modo normal.
+- `npm run dev`: inicia com Nodemon e reinicia após alterações no código.
+- `npm test`: executa os testes reconhecidos pelo Node.js.
+
+Os arquivos de dados não ficam no Git: `.env` guarda configurações locais,
+`data/lacretrack.db` guarda o banco e `data/uploads/` guarda as mídias.

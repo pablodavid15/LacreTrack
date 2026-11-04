@@ -1,10 +1,12 @@
 
+// Comportamento compartilhado por todas as páginas: menu responsivo, sidebar e PWA.
 const menuToggle = document.querySelector('.menu-toggle');
 const sidebar = document.querySelector('.sidebar');
 const overlay = document.querySelector('.sidebar-overlay');
 const collapseButton = document.createElement('button');
 
 if ('serviceWorker' in navigator) {
+  // O service worker permite instalação como PWA e cache do shell da aplicação.
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/service-worker.js?v=20261103-5').catch((error) => {
       console.error('Não foi possível ativar o modo aplicativo:', error);
@@ -44,6 +46,7 @@ sidebar.querySelectorAll('.side-nav a').forEach((link) => {
 });
 
 function alternarSidebarRecolhida(recolhida) {
+  // Guarda a preferência do menu apenas no navegador atual.
   document.body.classList.toggle('sidebar-collapsed', recolhida);
   collapseButton.textContent = recolhida ? '›' : '‹';
   collapseButton.title = recolhida ? 'Mostrar menu' : 'Recolher menu';
@@ -52,6 +55,7 @@ function alternarSidebarRecolhida(recolhida) {
 }
 
 function alternarMenu(aberto) {
+  // Abre/fecha o menu no celular sem recarregar a página.
   sidebar.classList.toggle('mobile-open', aberto);
   overlay.classList.toggle('hidden', !aberto);
   menuToggle.setAttribute('aria-expanded', String(aberto));
