@@ -5,6 +5,7 @@ const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { promisify } = require('node:util');
+const { spawn } = require('node:child_process');
 const multer = require('multer');
 const db = require('../database/db');
 
@@ -79,22 +80,80 @@ async function comprimirVideoParaTelegram(arquivo) {
   const ffmpegPath = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
   const temporario = path.join(os.tmpdir(), `lacretrack-telegram-${crypto.randomUUID()}.mp4`);
   try {
+    let duracaoSegundos = 0;
+    try {
+      const { stdout } = await execFileAsync(ffmpegPath, ['-i', arquivo], {
+        windowsHide: true,
+        maxBuffer: 1024 * 1024 * 4
+      });
+      duracaoSegundos = obterDuracaoFfmpeg(stdout);
+    } catch (error) {
+      duracaoSegundos = obterDuracaoFfmpeg(`${error.stdout || ''}\n${error.stderr || ''}`);
+    }
+
     for (const crf of ['28', '32', '36']) {
-      await execFileAsync(ffmpegPath, [
+      const inicio = Date.now();
+      console.log(`[Telegram] Comprimindo vídeo (qualidade ${crf})...`);
+      await executarFfmpegComProgresso(ffmpegPath, [
         '-y', '-i', arquivo,
         '-vf', 'scale=1280:-2:force_original_aspect_ratio=decrease',
         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf,
         '-c:a', 'aac', '-b:a', '96k',
         '-movflags', '+faststart',
+        '-progress', 'pipe:1',
+        '-nostats',
         temporario
-      ], { windowsHide: true, maxBuffer: 1024 * 1024 * 4 });
-      if (fs.statSync(temporario).size <= telegramMaxFileBytes) return temporario;
+      ], duracaoSegundos, inicio);
+      const tamanhoMb = fs.statSync(temporario).size / 1024 / 1024;
+      console.log(`[Telegram] Compressão concluída: ${tamanhoMb.toFixed(2)} MB.`);
+      if (tamanhoMb <= telegramMaxFileBytes / 1024 / 1024) return temporario;
     }
     throw new Error(`Não foi possível comprimir o vídeo para menos de ${telegramMaxFileMegabytes} MB.`);
   } catch (error) {
     fs.rmSync(temporario, { force: true });
     if (error.code === 'ENOENT') {
       throw new Error('FFmpeg não está instalado. Instale o FFmpeg para enviar vídeos grandes automaticamente.');
+    }
+
+    function obterDuracaoFfmpeg(saida) {
+      const correspondencia = saida.match(/Duration:\s*(\d{2}):(\d{2}):([\d.]+)/);
+      if (!correspondencia) return 0;
+      return Number(correspondencia[1]) * 3600
+        + Number(correspondencia[2]) * 60
+        + Number(correspondencia[3]);
+    }
+
+    function formatarTempo(segundos) {
+      const total = Math.max(0, Math.round(segundos));
+      const minutos = Math.floor(total / 60);
+      const restante = total % 60;
+      return `${String(minutos).padStart(2, '0')}:${String(restante).padStart(2, '0')}`;
+    }
+
+    function executarFfmpegComProgresso(ffmpegPath, argumentos, duracaoSegundos, inicio) {
+      return new Promise((resolve, reject) => {
+        const processo = spawn(ffmpegPath, argumentos, { windowsHide: true });
+        let saida = '';
+        let ultimoPercentual = -1;
+        processo.stdout.on('data', (dados) => {
+          saida += dados.toString();
+          const tempo = Number(saida.match(/out_time_ms=(\d+)/)?.[1] || 0) / 1000000;
+          if (!duracaoSegundos || tempo <= 0) return;
+          const percentual = Math.min(100, Math.floor((tempo / duracaoSegundos) * 100));
+          if (percentual === ultimoPercentual) return;
+          ultimoPercentual = percentual;
+          const decorrido = (Date.now() - inicio) / 1000;
+          const estimado = percentual ? (decorrido * (100 - percentual)) / percentual : 0;
+          process.stdout.write(`\r[Telegram] Progresso: ${percentual}% | restante estimado: ${formatarTempo(estimado)}   `);
+        });
+        processo.stderr.on('data', (dados) => { saida += dados.toString(); });
+        processo.on('error', reject);
+        processo.on('close', (codigo) => {
+          process.stdout.write('\n');
+          if (codigo) return reject(new Error(`FFmpeg encerrou com código ${codigo}: ${saida.slice(-1000)}`));
+          return resolve();
+        });
+      });
     }
     throw error;
   }
@@ -139,6 +198,7 @@ async function enviarParaChatTelegram(equipamento, chatId, videoTelegram) {
     : legenda;
 
   if (arquivosEnviaveis.length > 1) {
+    console.log(`[Telegram] Enviando mídias para ${chatId}. O Telegram não fornece ETA do upload.`);
     const form = new FormData();
     form.append('chat_id', chatId);
     const media = arquivosEnviaveis.map((item, index) => {
@@ -158,6 +218,7 @@ async function enviarParaChatTelegram(equipamento, chatId, videoTelegram) {
     const mensagens = await telegramRequest('sendMediaGroup', form);
     return mensagens.map((mensagem) => mensagem.message_id);
   } else if (arquivosEnviaveis.length === 1) {
+    console.log(`[Telegram] Enviando mídia para ${chatId}. O Telegram não fornece ETA do upload.`);
     const item = arquivosEnviaveis[0];
     const form = new FormData();
     const anexo = item.tipo === 'photo' ? 'photo' : 'video';
@@ -170,6 +231,7 @@ async function enviarParaChatTelegram(equipamento, chatId, videoTelegram) {
     return [mensagem.message_id];
   }
   const form = new URLSearchParams({ chat_id: chatId, text: legendaFinal });
+  console.log(`[Telegram] Enviando informações para ${chatId}.`);
   const mensagem = await telegramRequest('sendMessage', form);
   return [mensagem.message_id];
 }
