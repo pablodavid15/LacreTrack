@@ -118,17 +118,22 @@ cabeçalho das páginas.
 
 ## Cadastro de equipamentos
 
-1. Cadastre um modelo genérico e marque as partes que ele possui:
-   **caixa de comando**, **parte mecânica**, **painel elétrico**, **caixa do
-   MCC** e/ou **sensor**. Cada parte é independente: um modelo pode ter, por
-   exemplo, só painel elétrico e sensor, sem caixa do MCC.
-   Se o equipamento tem uma parte que ainda não existe na lista, crie-a em
-   **Modelos genéricos → Nova parte** (por exemplo, “Sensor de umidade e
-   temperatura”) e marque-a nos modelos que a possuem. No cadastro, a parte
-   nova tem código de 6 dígitos e foto, como as demais. Ela pode ser renomeada,
-   retirada de um modelo ou excluída; ao excluir uma parte que já está em
-   equipamentos, o sistema pede confirmação, pois o código e a foto dela são
-   removidos desses equipamentos.
+1. Cadastre as **partes** e os **modelos genéricos**. Nenhuma parte é fixa no
+   código: caixa de comando, parte mecânica, painel elétrico, caixa do MCC,
+   sensor etc. são cadastros comuns, que podem ser criados, renomeados e
+   excluídos. Em **Modelos genéricos → Novo modelo**, o botão **Gerenciar
+   partes** abre a lista de todas as partes cadastradas, com **Editar** e
+   **Excluir** em cada uma e um campo para criar uma nova (ela já fica marcada
+   no modelo). Cada parte é independente: um modelo pode ter, por exemplo, só
+   painel elétrico e sensor. No cadastro do equipamento, cada parte tem código
+   de 6 dígitos e foto. Ao excluir uma parte que já está em equipamentos, o
+   sistema pede confirmação, pois o código e a foto dela são removidos desses
+   equipamentos.
+   Instalação nova: o banco começa sem nenhuma parte, modelo ou cliente; o
+   usuário cadastra o que precisa. Em bancos antigos, as cinco partes que eram
+   fixas são convertidas automaticamente em partes normais na primeira
+   inicialização (com todos os códigos e fotos preservados) e é criada uma
+   cópia de segurança em `data/lacretrack.antes-das-partes.bak`.
    Na página **Clientes**, ao tocar em um cliente aparece a lista dos conjuntos
    (ETEN) dele, com os equipamentos de cada um, e os botões **Editar** e
    **Excluir** em cada conjunto. Excluir um conjunto que já tem equipamentos
@@ -151,6 +156,10 @@ cabeçalho das páginas.
    Telegram, identificados por parte. Durante a seleção ou edição, cada mídia
    possui o botão **Remover**; ao salvar uma edição, o arquivo removido também
    é apagado de `data/uploads/` depois que o registro é atualizado.
+   Fotos e vídeo também podem ser **arrastados** para a caixa correspondente
+   (ou para a área de registro visual, que distribui pelas caixas vazias) e
+   **colados** com Ctrl+V: a caixa destacada em azul recebe a imagem copiada,
+   como um print de tela.
    Em celulares acessados pela rede local via HTTP, os botões de câmera usam a
    câmera nativa do seletor de arquivos. A câmera ao vivo dentro da página
    exige HTTPS ou acesso por `localhost`.

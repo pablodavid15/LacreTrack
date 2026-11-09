@@ -1263,9 +1263,10 @@ button:disabled {
 .client-tree {
   position: sticky;
   top: 1rem;
-  margin-bottom: 0;
+  max-height: calc(100vh - 2rem);
   margin-bottom: 1.5rem;
-  padding: 1.5rem;
+  padding: 1.1rem;
+  overflow: auto;
 }
 .card + .card {
   margin-top: 1.5rem;
@@ -1287,47 +1288,125 @@ button:disabled {
   font-size: 0.75rem;
 }
 
+.tree-clear.is-active {
+  color: #101528;
+  background: var(--primary);
+}
+
 .client-tree-list {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.4rem;
+}
+
+.client-tree-group {
+  display: grid;
+  gap: 0.25rem;
 }
 
 .client-tree-group button {
   width: 100%;
-  border-radius: 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
   text-align: left;
 }
 
 .client-tree-client {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
-  padding: 0.65rem;
+  gap: 0.55rem;
+  padding: 0.6rem 0.65rem;
   color: #e8ecf7;
-  background: #29345c;
+  background: #232d52;
+}
+
+.client-tree-client .tree-label {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.client-tree-client strong {
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
 }
 
 .client-tree-client small {
-  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.tree-chevron {
+  color: var(--primary-strong);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.tree-chevron.is-empty {
+  opacity: 0.4;
+}
+
+.tree-count {
+  min-width: 1.4rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  color: var(--primary-strong);
+  background: #151b30;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.client-tree-client.is-active,
+.client-tree-conjunto.is-active {
+  border-color: var(--primary);
+  color: #fff;
+  background: #34417a;
+}
+
+.client-tree-client.is-parent {
+  border-color: #47558f;
 }
 
 .client-tree-children {
   display: grid;
-  gap: 0.25rem;
-  padding: 0.35rem 0 0.35rem 0.75rem;
+  gap: 0.2rem;
+  margin-left: 0.9rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--border);
+}
+
+.client-tree-children.hidden {
+  display: none;
 }
 
 .client-tree-conjunto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   padding: 0.45rem 0.55rem;
   color: var(--muted);
   background: transparent;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
+}
+
+.client-tree-conjunto .tree-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .client-tree-conjunto:hover {
   color: #fff;
   background: #29345c;
+}
+
+.tree-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 @media (max-width: 640px) {
@@ -1418,5 +1497,128 @@ button:disabled {
   .client-card-open .client-details {
     grid-column: 1;
     grid-row: auto;
+  }
+}
+
+/* Arrastar e colar fotos/vídeo */
+.drop-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+kbd {
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  background: #151b30;
+  font-size: 0.8rem;
+}
+
+.drop-hint {
+  color: var(--muted);
+}
+
+.upload-box {
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.upload-box:focus-visible {
+  border-color: var(--primary);
+  outline: 3px solid #7c8cff55;
+}
+
+.upload-box.paste-target {
+  border-style: solid;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px #7c8cff44;
+}
+
+.upload-box.has-file {
+  border-color: #3fbf8a;
+}
+
+.upload-box.drag-over {
+  border-style: solid;
+  border-color: #5ee3a1;
+  background: #1c3a37;
+  box-shadow: 0 0 0 3px #5ee3a144;
+}
+
+.upload-box.drag-over * {
+  pointer-events: none;
+}
+
+/* Janela "Gerenciar partes" */
+.parts-fieldset .parts-options {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.parts-manager {
+  width: min(94vw, 560px);
+}
+
+.parts-manager-add {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.parts-manager-add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.parts-manager-message {
+  min-height: 1.2rem;
+  margin: 0.5rem 0;
+  color: #7be0b0;
+  font-size: 0.85rem;
+}
+
+.parts-manager-message.error {
+  color: #ff8da1;
+}
+
+.parts-manager-list {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.parts-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: #151b30;
+}
+
+.parts-row-info {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.parts-row-info small {
+  color: var(--muted);
+}
+
+.parts-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .parts-row {
+    flex-wrap: wrap;
+  }
+
+  .parts-manager-add {
+    flex-direction: column;
   }
 }

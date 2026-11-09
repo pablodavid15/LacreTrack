@@ -8,7 +8,7 @@ let equipamentos = [];
 function renderizar() {
   const termo = buscaInput.value.trim().toLowerCase();
   const filtrados = equipamentos.filter((equipamento) =>
-    `${equipamento.modelo} ${equipamento.caixaComando || ''} ${equipamento.parteMecanica || ''}`
+    `${equipamento.modelo} ${(equipamento.partes || []).map((parte) => `${parte.nome} ${parte.codigo}`).join(' ')}`
       .toLowerCase().includes(termo)
   );
   status.textContent = `${filtrados.length} de ${equipamentos.length} equipamento(s)`;
@@ -22,10 +22,7 @@ function renderizar() {
     item.className = 'equipment-item';
     item.tabIndex = 0;
     item.setAttribute('role', 'button');
-    const codigos = [
-      equipamento.caixaComando ? `Caixa: ${equipamento.caixaComando}` : '',
-      equipamento.parteMecanica ? `Mecânica: ${equipamento.parteMecanica}` : ''
-    ].filter(Boolean).join(' · ');
+    const codigos = (equipamento.partes || []).filter((parte) => parte.codigo).map((parte) => `${parte.nome}: ${parte.codigo}`).join(' · ');
     const info = document.createElement('div');
     info.className = 'equipment-info';
     const cliente = equipamento.clienteNome
@@ -37,24 +34,18 @@ function renderizar() {
     info.innerHTML = `<strong>${equipamento.modelo}</strong><span>${cliente}</span><span>${conjunto}</span><span>${codigos || 'Sem códigos de partes'}</span>`;
     const midia = document.createElement('div');
     midia.className = 'item-media equipment-media';
-    const midias = [];
-    [
-      ['fotoCaixaUrl', 'Foto caixa'],
-      ['fotoMecanicaUrl', 'Foto mecânica'],
-      ['fotoPainelUrl', 'Foto painel'],
-      ['fotoCaixaSensorUrl', 'Foto caixa MCC'],
-      ['fotoSensorUrl', 'Foto sensor'],
-      ['videoUrl', 'Vídeo']
-    ].forEach(([campo, nome]) => {
-      if (!equipamento[campo]) return;
-      midias.push({ url: equipamento[campo], nome });
+    const midias = [
+      ...(equipamento.partes || []).filter((parte) => parte.fotoUrl).map((parte) => ({ url: parte.fotoUrl, nome: `Foto ${parte.nome}` })),
+      ...(equipamento.videoUrl ? [{ url: equipamento.videoUrl, nome: 'Vídeo' }] : [])
+    ];
+    midias.forEach(({ url, nome }) => {
       const link = document.createElement('a');
-      link.href = equipamento[campo];
+      link.href = url;
       link.textContent = nome;
       link.className = 'media-button';
       link.onclick = (event) => {
         event.preventDefault();
-        abrirMediaModal(equipamento[campo], nome);
+        abrirMediaModal(url, nome);
       };
       midia.appendChild(link);
     });

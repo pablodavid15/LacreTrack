@@ -8,7 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261104-6">
+    <link rel="stylesheet" href="/css/style.css?v=20261109-1">
   </head>
   <body>
     <div class="app-shell">
@@ -28,22 +28,18 @@
       <header class="hero">
         <p class="eyebrow">Configuração</p>
         <h1>Equipamentos genéricos</h1>
-        <p class="subtitle">Crie modelos e defina os campos que aparecerão no cadastro.</p>
+        <p class="subtitle">Crie modelos e escolha as partes de cada um. As partes podem ser criadas, editadas e excluídas à vontade.</p>
       </header>
       <div id="mensagem" class="message" role="status"></div>
       <section class="card">
         <h2 id="form-title">Cadastrar modelo</h2>
         <form id="modelo-form" class="form-grid">
           <label>Nome do modelo<input name="nome" required placeholder="Ex.: Bomba hidráulica"></label>
-          <fieldset>
+          <fieldset class="parts-fieldset">
             <legend>Partes que o modelo possui</legend>
-            <label class="check"><input name="temCaixaComando" type="checkbox"> Caixa de comando</label>
-            <label class="check"><input name="temParteMecanica" type="checkbox"> Parte mecânica</label>
-            <label class="check"><input name="temPainelEletrico" type="checkbox"> Painel elétrico</label>
-            <label class="check"><input name="temCaixaSensor" type="checkbox"> Caixa do MCC</label>
-            <label class="check"><input name="temSensor" type="checkbox"> Sensor</label>
-            <div id="partes-personalizadas-opcoes"></div>
-            <small id="partes-personalizadas-vazio">Nenhuma parte personalizada criada ainda. Use “Nova parte” mais abaixo para criar.</small>
+            <div id="partes-opcoes" class="parts-options"></div>
+            <small id="partes-vazio">Nenhuma parte cadastrada ainda. Clique em “Gerenciar partes” para criar a primeira.</small>
+            <button type="button" id="gerenciar-partes" class="secondary">⚙ Gerenciar partes</button>
           </fieldset>
           <div class="form-actions">
             <button type="submit" id="modelo-submit">Cadastrar modelo</button>
@@ -57,10 +53,10 @@
         <div id="modelos-list" class="equipment-list"></div>
       </section>
       <section class="card">
-        <h2 id="parte-form-title">Nova parte personalizada</h2>
+        <h2 id="parte-form-title">Nova parte</h2>
         <form id="parte-form" class="form-grid">
           <label>Nome da parte<input name="nome" required maxlength="60" placeholder="Ex.: Sensor de umidade e temperatura"></label>
-          <small>Depois de criar, marque a parte nos modelos que a possuem. No cadastro do equipamento ela terá código e foto.</small>
+          <small>Depois de criar, marque a parte nos modelos que a possuem. No cadastro do equipamento ela terá código de 6 dígitos e foto.</small>
           <div class="form-actions">
             <button type="submit" id="parte-submit">Cadastrar parte</button>
             <button type="button" id="parte-cancel" class="secondary hidden">Cancelar edição</button>
@@ -68,7 +64,7 @@
         </form>
       </section>
       <section class="card">
-        <h2>Partes personalizadas</h2>
+        <h2>Partes cadastradas</h2>
         <p id="partes-status">Carregando...</p>
         <div id="partes-list" class="equipment-list"></div>
       </section>

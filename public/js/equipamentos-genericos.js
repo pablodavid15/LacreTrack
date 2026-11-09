@@ -1,4 +1,6 @@
 // Tela de modelos: define quais partes cada tipo de equipamento possui.
+// Todas as partes (inclusive as que já existiam antes) são cadastros normais:
+// podem ser criadas, renomeadas e excluídas pelo botão "Gerenciar partes".
 const form = document.querySelector('#modelo-form');
 const lista = document.querySelector('#modelos-list');
 const status = document.querySelector('#status');
@@ -6,14 +8,15 @@ const mensagem = document.querySelector('#mensagem');
 const submit = document.querySelector('#modelo-submit');
 const cancel = document.querySelector('#modelo-cancel');
 const formularioModal = transformarFormularioEmModal(form, 'Modelo genérico', 'Novo modelo');
-const opcoesPartes = document.querySelector('#partes-personalizadas-opcoes');
-const vazioPartes = document.querySelector('#partes-personalizadas-vazio');
+const opcoesPartes = document.querySelector('#partes-opcoes');
+const vazioPartes = document.querySelector('#partes-vazio');
+const botaoGerenciar = document.querySelector('#gerenciar-partes');
 const parteForm = document.querySelector('#parte-form');
 const parteSubmit = document.querySelector('#parte-submit');
 const parteCancel = document.querySelector('#parte-cancel');
 const listaPartes = document.querySelector('#partes-list');
 const partesStatus = document.querySelector('#partes-status');
-const parteModal = transformarFormularioEmModal(parteForm, 'Parte personalizada', 'Nova parte');
+const parteModal = transformarFormularioEmModal(parteForm, 'Parte', 'Nova parte');
 let partes = [];
 let editandoParteId = null;
 let editandoId = null;
@@ -30,6 +33,17 @@ async function requisicao(url, opcoes) {
   return dados;
 }
 
+const enviarJson = (metodo, corpo) => ({
+  method: metodo,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(corpo)
+});
+
+function usoDaParte(parte) {
+  return `${parte.modelos} modelo(s) · ${parte.equipamentos} equipamento(s)`;
+}
+
+// ───────────── Modelos ─────────────
 async function carregarModelos() {
   const modelos = await requisicao('/api/equipamentos/modelos');
   status.textContent = `${modelos.length} modelo(s) cadastrado(s).`;
@@ -39,31 +53,13 @@ async function carregarModelos() {
     item.className = 'equipment-item';
     item.tabIndex = 0;
     item.setAttribute('role', 'button');
-    const partes = [
-      modelo.temCaixaComando ? 'caixa de comando' : '',
-      modelo.temParteMecanica ? 'parte mecânica' : '',
-      modelo.temPainelEletrico ? 'painel elétrico' : '',
-      modelo.temCaixaSensor ? 'caixa do MCC' : '',
-      modelo.temSensor ? 'sensor' : '',
-      ...(modelo.partesPersonalizadas || []).map((parte) => parte.nome.toLowerCase())
-    ].filter(Boolean).join(' e ') || 'sem partes definidas';
+    const nomesPartes = modelo.partes.map((parte) => parte.nome.toLowerCase()).join(', ') || 'sem partes definidas';
     const texto = document.createElement('span');
-    texto.textContent = `${modelo.nome} (${partes})`;
-    const acoes = document.createElement('div');
-    acoes.className = 'item-actions';
-    const editar = document.createElement('button');
-    editar.className = 'secondary';
-    editar.textContent = 'Editar';
-    editar.onclick = () => iniciarEdicao(modelo);
-    const excluir = document.createElement('button');
-    excluir.className = 'danger';
-    excluir.textContent = 'Excluir';
-    excluir.onclick = () => excluirModelo(modelo);
-    acoes.append(editar, excluir);
+    texto.textContent = `${modelo.nome} (${nomesPartes})`;
     item.append(texto);
     item.onclick = () => abrirInfoModal({
       titulo: modelo.nome,
-      campos: [['Partes disponíveis', partes]],
+      campos: [['Partes disponíveis', nomesPartes]],
       acoes: [
         { nome: 'Editar', classe: 'secondary', aoClicar: () => { fecharInfoModal(); iniciarEdicao(modelo); } },
         { nome: 'Excluir', classe: 'danger', aoClicar: () => { fecharInfoModal(); excluirModelo(modelo); } }
@@ -82,13 +78,8 @@ async function carregarModelos() {
 function iniciarEdicao(modelo) {
   editandoId = modelo.id;
   form.nome.value = modelo.nome;
-  form.temCaixaComando.checked = Boolean(modelo.temCaixaComando);
-  form.temParteMecanica.checked = Boolean(modelo.temParteMecanica);
-  form.temPainelEletrico.checked = Boolean(modelo.temPainelEletrico);
-  form.temCaixaSensor.checked = Boolean(modelo.temCaixaSensor);
-  form.temSensor.checked = Boolean(modelo.temSensor);
-  const idsDoModelo = new Set((modelo.partesPersonalizadas || []).map((parte) => parte.id));
-  opcoesPartes.querySelectorAll('input').forEach((check) => { check.checked = idsDoModelo.has(Number(check.dataset.parteId)); });
+  const ids = new Set(modelo.partes.map((parte) => parte.id));
+  opcoesPartes.querySelectorAll('input').forEach((check) => { check.checked = ids.has(Number(check.dataset.parteId)); });
   submit.textContent = 'Salvar alterações';
   cancel.classList.remove('hidden');
   formularioModal.dialog.showModal();
@@ -106,6 +97,7 @@ async function excluirModelo(modelo) {
   if (!window.confirm(`Excluir o modelo ${modelo.nome}?`)) return;
   try {
     await requisicao(`/api/equipamentos/modelos/${modelo.id}`, { method: 'DELETE' });
+    await carregarPartes();
     await carregarModelos();
     mostrarMensagem('Modelo excluído com sucesso.');
   } catch (error) {
@@ -118,22 +110,12 @@ form.onsubmit = async (event) => {
   const estavaEditando = Boolean(editandoId);
   const dados = {
     nome: form.nome.value,
-    temCaixaComando: form.temCaixaComando.checked,
-    temParteMecanica: form.temParteMecanica.checked
-    ,temPainelEletrico: form.temPainelEletrico.checked
-    ,temCaixaSensor: form.temCaixaSensor.checked
-    ,temSensor: form.temSensor.checked
-    ,partesPersonalizadas: [...opcoesPartes.querySelectorAll('input')]
-      .filter((check) => check.checked)
-      .map((check) => Number(check.dataset.parteId))
+    partes: [...opcoesPartes.querySelectorAll('input:checked')].map((check) => Number(check.dataset.parteId))
   };
   try {
-    await requisicao(editandoId ? `/api/equipamentos/modelos/${editandoId}` : '/api/equipamentos/modelos', {
-      method: editandoId ? 'PUT' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(dados)
-    });
+    await requisicao(editandoId ? `/api/equipamentos/modelos/${editandoId}` : '/api/equipamentos/modelos', enviarJson(editandoId ? 'PUT' : 'POST', dados));
     cancelarEdicao();
+    await carregarPartes();
     await carregarModelos();
     mostrarMensagem(estavaEditando ? 'Modelo atualizado com sucesso.' : 'Modelo cadastrado com sucesso.');
   } catch (error) {
@@ -141,8 +123,13 @@ form.onsubmit = async (event) => {
   }
 };
 
-// ───────────── Partes personalizadas ─────────────
-function renderizarOpcoesDePartes() {
+// ───────────── Partes ─────────────
+// Redesenha os checkboxes do modelo mantendo o que já estava marcado.
+function renderizarOpcoesDePartes(marcarIds = []) {
+  const marcadas = new Set([
+    ...[...opcoesPartes.querySelectorAll('input:checked')].map((check) => Number(check.dataset.parteId)),
+    ...marcarIds
+  ]);
   opcoesPartes.replaceChildren();
   vazioPartes.classList.toggle('hidden', partes.length > 0);
   partes.forEach((parte) => {
@@ -151,27 +138,28 @@ function renderizarOpcoesDePartes() {
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.dataset.parteId = parte.id;
+    check.checked = marcadas.has(parte.id);
     rotulo.append(check, ` ${parte.nome}`);
     opcoesPartes.appendChild(rotulo);
   });
 }
 
-async function carregarPartes() {
+async function carregarPartes(marcarIds = []) {
   partes = await requisicao('/api/equipamentos/partes');
-  partesStatus.textContent = `${partes.length} parte(s) personalizada(s).`;
+  partesStatus.textContent = `${partes.length} parte(s) cadastrada(s).`;
   listaPartes.innerHTML = '';
+  if (!partes.length) listaPartes.innerHTML = '<div class="empty-state">Nenhuma parte cadastrada. Use “Nova parte” para criar a primeira.</div>';
   partes.forEach((parte) => {
-    const uso = `${parte.modelos} modelo(s) · ${parte.equipamentos} equipamento(s)`;
     const item = document.createElement('article');
     item.className = 'equipment-item';
     item.tabIndex = 0;
     item.setAttribute('role', 'button');
     const texto = document.createElement('span');
-    texto.textContent = `${parte.nome} (${uso})`;
+    texto.textContent = `${parte.nome} (${usoDaParte(parte)})`;
     item.append(texto);
     item.onclick = () => abrirInfoModal({
       titulo: parte.nome,
-      campos: [['Usada em', uso]],
+      campos: [['Usada em', usoDaParte(parte)]],
       acoes: [
         { nome: 'Editar', classe: 'secondary', aoClicar: () => { fecharInfoModal(); iniciarEdicaoParte(parte); } },
         { nome: 'Excluir', classe: 'danger', aoClicar: () => { fecharInfoModal(); excluirParte(parte); } }
@@ -185,7 +173,8 @@ async function carregarPartes() {
     };
     listaPartes.appendChild(item);
   });
-  renderizarOpcoesDePartes();
+  renderizarOpcoesDePartes(marcarIds);
+  renderizarGerenciador();
 }
 
 function iniciarEdicaoParte(parte) {
@@ -208,14 +197,16 @@ async function excluirParte(parte) {
   const aviso = parte.equipamentos
     ? `A parte "${parte.nome}" está cadastrada em ${parte.equipamentos} equipamento(s). Excluir remove o código e a foto dela desses equipamentos e a retira dos modelos. Continuar?`
     : `Excluir a parte "${parte.nome}"? Ela também será retirada dos modelos que a usam.`;
-  if (!window.confirm(aviso)) return;
+  if (!window.confirm(aviso)) return false;
   try {
     await requisicao(`/api/equipamentos/partes/${parte.id}${parte.equipamentos ? '?forcar=1' : ''}`, { method: 'DELETE' });
     await carregarPartes();
     await carregarModelos();
     mostrarMensagem('Parte excluída com sucesso.');
+    return true;
   } catch (error) {
     mostrarMensagem(error.message, 'error');
+    return false;
   }
 }
 
@@ -223,11 +214,7 @@ parteForm.onsubmit = async (event) => {
   event.preventDefault();
   const estavaEditando = Boolean(editandoParteId);
   try {
-    await requisicao(editandoParteId ? `/api/equipamentos/partes/${editandoParteId}` : '/api/equipamentos/partes', {
-      method: editandoParteId ? 'PUT' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nome: parteForm.nome.value })
-    });
+    await requisicao(editandoParteId ? `/api/equipamentos/partes/${editandoParteId}` : '/api/equipamentos/partes', enviarJson(editandoParteId ? 'PUT' : 'POST', { nome: parteForm.nome.value }));
     cancelarEdicaoParte();
     await carregarPartes();
     await carregarModelos();
@@ -236,6 +223,122 @@ parteForm.onsubmit = async (event) => {
     mostrarMensagem(error.message, 'error');
   }
 };
+
+// ───────────── Janela "Gerenciar partes" ─────────────
+// Aparece dentro do cadastro de modelo: lista todas as partes com Editar e Excluir
+// e permite criar uma nova sem sair do formulário.
+const gerenciador = document.createElement('dialog');
+gerenciador.className = 'form-dialog parts-manager';
+gerenciador.innerHTML = `
+  <div class="form-dialog-header"><h2>Partes cadastradas</h2><button type="button" class="dialog-close" aria-label="Fechar">×</button></div>
+  <form class="parts-manager-add">
+    <input name="nome" required maxlength="60" placeholder="Nome da nova parte (ex.: Sensor de umidade)" aria-label="Nome da nova parte">
+    <button type="submit">Adicionar</button>
+  </form>
+  <p class="parts-manager-message" role="status"></p>
+  <div class="parts-manager-list"></div>
+`;
+document.body.appendChild(gerenciador);
+const gerenciadorLista = gerenciador.querySelector('.parts-manager-list');
+const gerenciadorMensagem = gerenciador.querySelector('.parts-manager-message');
+const gerenciadorForm = gerenciador.querySelector('.parts-manager-add');
+let editandoNoGerenciador = null;
+
+function avisoGerenciador(texto, tipo = 'success') {
+  gerenciadorMensagem.textContent = texto;
+  gerenciadorMensagem.className = `parts-manager-message ${tipo}`;
+}
+
+function renderizarGerenciador() {
+  gerenciadorLista.replaceChildren();
+  if (!partes.length) {
+    gerenciadorLista.innerHTML = '<div class="empty-state">Nenhuma parte cadastrada ainda.</div>';
+    return;
+  }
+  partes.forEach((parte) => {
+    const linha = document.createElement('div');
+    linha.className = 'parts-row';
+    if (editandoNoGerenciador === parte.id) {
+      const campo = document.createElement('input');
+      campo.value = parte.nome;
+      campo.maxLength = 60;
+      campo.setAttribute('aria-label', `Novo nome para ${parte.nome}`);
+      const salvar = criarBotaoLinha('Salvar', 'primary', async () => {
+        try {
+          await requisicao(`/api/equipamentos/partes/${parte.id}`, enviarJson('PUT', { nome: campo.value }));
+          editandoNoGerenciador = null;
+          await carregarPartes();
+          await carregarModelos();
+          avisoGerenciador('Parte atualizada.');
+        } catch (error) {
+          avisoGerenciador(error.message, 'error');
+        }
+      });
+      const voltar = criarBotaoLinha('Cancelar', 'secondary', () => { editandoNoGerenciador = null; renderizarGerenciador(); });
+      campo.onkeydown = (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); salvar.click(); }
+        if (event.key === 'Escape') { event.stopPropagation(); voltar.click(); }
+      };
+      linha.append(campo, salvar, voltar);
+      gerenciadorLista.appendChild(linha);
+      campo.focus();
+      campo.select();
+      return;
+    }
+    const info = document.createElement('div');
+    info.className = 'parts-row-info';
+    const nome = document.createElement('strong');
+    nome.textContent = parte.nome;
+    const uso = document.createElement('small');
+    uso.textContent = usoDaParte(parte);
+    info.append(nome, uso);
+    const editar = criarBotaoLinha('Editar', 'secondary', () => { editandoNoGerenciador = parte.id; renderizarGerenciador(); });
+    const excluir = criarBotaoLinha('Excluir', 'danger', async () => {
+      if (await excluirParte(parte)) avisoGerenciador('Parte excluída.');
+    });
+    linha.append(info, editar, excluir);
+    gerenciadorLista.appendChild(linha);
+  });
+}
+
+function criarBotaoLinha(texto, classe, acao) {
+  const botao = document.createElement('button');
+  botao.type = 'button';
+  botao.className = classe;
+  botao.textContent = texto;
+  botao.onclick = acao;
+  return botao;
+}
+
+gerenciadorForm.onsubmit = async (event) => {
+  event.preventDefault();
+  try {
+    const nova = await requisicao('/api/equipamentos/partes', enviarJson('POST', { nome: gerenciadorForm.nome.value }));
+    gerenciadorForm.reset();
+    // A parte nova já vem marcada no modelo que está sendo criado/editado.
+    await carregarPartes([nova.id]);
+    avisoGerenciador(`Parte “${nova.nome}” criada e marcada neste modelo.`);
+    gerenciadorForm.nome.focus();
+  } catch (error) {
+    avisoGerenciador(error.message, 'error');
+  }
+};
+
+function fecharGerenciador() {
+  if (gerenciador.open) gerenciador.close();
+  editandoNoGerenciador = null;
+  avisoGerenciador('');
+  carregarModelos().catch(() => {});
+}
+
+botaoGerenciar.onclick = () => {
+  renderizarGerenciador();
+  gerenciador.showModal();
+  gerenciadorForm.nome.focus();
+};
+gerenciador.querySelector('.dialog-close').onclick = fecharGerenciador;
+gerenciador.addEventListener('click', (event) => { if (event.target === gerenciador) fecharGerenciador(); });
+gerenciador.addEventListener('cancel', (event) => { event.preventDefault(); fecharGerenciador(); });
 
 parteCancel.onclick = cancelarEdicaoParte;
 cancel.onclick = cancelarEdicao;

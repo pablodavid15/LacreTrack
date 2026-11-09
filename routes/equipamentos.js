@@ -47,15 +47,14 @@ const upload = multer({
   }
 });
 
-const CAMPOS_ARQUIVO_FIXOS = new Set(['fotoCaixa', 'fotoMecanica', 'fotoPainel', 'fotoCaixaSensor', 'fotoSensor', 'video']);
-
 function campoArquivoValido(nome) {
-  return CAMPOS_ARQUIVO_FIXOS.has(nome) || /^fotoParte_\d+$/.test(nome);
+  // Só entram o vídeo e as fotos das partes (fotoParte_<id>).
+  return nome === 'video' || /^fotoParte_\d+$/.test(nome);
 }
 
-// Como as partes personalizadas geram campos de foto dinâmicos, o multer recebe
-// qualquer campo válido (upload.any()). Aqui os arquivos voltam ao formato
-// { campo: [arquivo] } usado pelo restante do código; só o primeiro de cada campo vale.
+// Como cada parte gera um campo de foto dinâmico, o multer recebe qualquer campo
+// válido (upload.any()). Aqui os arquivos voltam ao formato { campo: [arquivo] }
+// usado pelo restante do código; só o primeiro de cada campo vale.
 function agruparArquivos(req, _res, next) {
   const agrupados = {};
   for (const arquivo of Array.isArray(req.files) ? req.files : []) {
@@ -202,28 +201,17 @@ function dividirEmGrupos(itens, tamanho) {
 
 async function enviarParaChatTelegram(equipamento, chatId, videoTelegram) {
   // Monta legenda e mídias de um equipamento para um destino específico.
+  const partesComCodigo = (equipamento.partes || []).filter((parte) => parte.codigo);
   const linhas = [
     equipamento.clienteCodigo ? `Cliente: ${equipamento.clienteNome} (${equipamento.clienteCodigo})` : null,
     equipamento.clienteLocal ? `Local: ${equipamento.clienteLocal}` : null,
     equipamento.conjuntoCodigo ? `ETEN: ${equipamento.conjuntoCodigo}${equipamento.conjuntoNome ? ` (${equipamento.conjuntoNome})` : ''}` : null,
     `Equipamento: ${equipamento.modelo}`,
-    equipamento.caixaComando ? `Caixa de comando: ${equipamento.caixaComando}` : null,
-    equipamento.parteMecanica ? `Parte mecânica: ${equipamento.parteMecanica}` : null
-    ,equipamento.painelEletrico ? `Painel elétrico: ${equipamento.painelEletrico}` : null
-    ,equipamento.caixaSensor ? `Caixa do MCC: ${equipamento.caixaSensor}` : null
-    ,equipamento.sensor ? `Sensor: ${equipamento.sensor}` : null
-    ,...(equipamento.partes || []).map((parte) => `${parte.nome}: ${parte.codigo}`)
+    ...partesComCodigo.map((parte) => `${parte.nome}: ${parte.codigo}`)
   ].filter(Boolean);
   const legenda = linhas.join('\n');
-  const fotoCaixa = arquivoDoEquipamento(equipamento.fotoCaixaUrl);
-  const fotoMecanica = arquivoDoEquipamento(equipamento.fotoMecanicaUrl);
   const video = videoTelegram || arquivoDoEquipamento(equipamento.videoUrl);
   const arquivos = [
-    fotoCaixa ? { arquivo: fotoCaixa, tipo: 'photo', legenda: 'Foto: caixa de comando' } : null,
-    fotoMecanica ? { arquivo: fotoMecanica, tipo: 'photo', legenda: 'Foto: parte mecânica' } : null,
-    arquivoDoEquipamento(equipamento.fotoPainelUrl) ? { arquivo: arquivoDoEquipamento(equipamento.fotoPainelUrl), tipo: 'photo', legenda: 'Foto: painel elétrico' } : null,
-    arquivoDoEquipamento(equipamento.fotoCaixaSensorUrl) ? { arquivo: arquivoDoEquipamento(equipamento.fotoCaixaSensorUrl), tipo: 'photo', legenda: 'Foto: caixa do MCC' } : null,
-    arquivoDoEquipamento(equipamento.fotoSensorUrl) ? { arquivo: arquivoDoEquipamento(equipamento.fotoSensorUrl), tipo: 'photo', legenda: 'Foto: sensor' } : null,
     ...(equipamento.partes || []).map((parte) => {
       const arquivoParte = arquivoDoEquipamento(parte.fotoUrl);
       return arquivoParte ? { arquivo: arquivoParte, tipo: 'photo', legenda: `Foto: ${parte.nome.toLowerCase()}` } : null;
@@ -331,72 +319,39 @@ function idsTelegram(equipamento) {
   }
 }
 
-function verificarCodigosDisponiveis(codigos, equipamentoId, callback) {
-  // Impede códigos repetidos dentro do equipamento e em outros equipamentos.
-  const valores = Object.entries(codigos)
-    .map(([tipo, valor]) => ({ tipo, valor: String(valor || '').trim() }))
-    .filter((item) => item.valor);
-  const repetidos = valores.filter((item, index) =>
-    valores.some((outro, outroIndex) => outroIndex < index && outro.valor === item.valor)
-  );
-  if (repetidos.length) {
-    return callback(null, `Código duplicado: ${repetidos[0].valor}. Cada parte precisa ter um código diferente.`);
-  }
+// Impede códigos repetidos dentro do equipamento e em outros equipamentos.
+// Devolve a mensagem de erro ou null quando todos estão livres.
+async function verificarCodigosDisponiveis(codigos, equipamentoId) {
+  const valores = codigos.map((valor) => String(valor || '').trim()).filter(Boolean);
+  const repetido = valores.find((valor, indice) => valores.indexOf(valor) !== indice);
+  if (repetido) return `Código duplicado: ${repetido}. Cada parte precisa ter um código diferente.`;
+  if (!valores.length) return null;
 
-  const colunas = ['caixa_comando', 'parte_mecanica', 'painel_eletrico', 'caixa_sensor', 'sensor'];
-  const condicoes = valores.map(() => `(${colunas.map((coluna) => `${coluna} = ?`).join(' OR ')})`);
-  const parametros = valores.flatMap((item) => colunas.map(() => item.valor));
-  const filtroId = equipamentoId ? 'AND id != ?' : '';
+  const parametros = [...valores];
   if (equipamentoId) parametros.push(equipamentoId);
-  if (!condicoes.length) return callback(null, null);
-
-  db.get(
-    `SELECT id FROM equipamentos_cadastrados
-     WHERE (${condicoes.join(' OR ')}) ${filtroId}
+  const existente = await consultarUm(
+    `SELECT equipamento_id FROM equipamento_partes
+     WHERE codigo IN (${valores.map(() => '?').join(',')}) ${equipamentoId ? 'AND equipamento_id != ?' : ''}
      LIMIT 1`,
-    parametros,
-    (error, equipamento) => {
-      if (error) return callback(error);
-      const mensagemDuplicado = 'Código já cadastrado: use um código diferente do registrado em outro equipamento.';
-      if (equipamento) return callback(null, mensagemDuplicado);
-
-      const parametrosPartes = valores.map((item) => item.valor);
-      if (equipamentoId) parametrosPartes.push(equipamentoId);
-      return db.get(
-        `SELECT equipamento_id FROM equipamento_partes
-         WHERE codigo IN (${valores.map(() => '?').join(',')}) ${equipamentoId ? 'AND equipamento_id != ?' : ''}
-         LIMIT 1`,
-        parametrosPartes,
-        (partesError, parte) => {
-          if (partesError) return callback(partesError);
-          return callback(null, parte ? mensagemDuplicado : null);
-        }
-      );
-    }
+    parametros
   );
+  return existente ? 'Código já cadastrado: use um código diferente do registrado em outro equipamento.' : null;
 }
+
+// Campos e junções usados para listar e enviar equipamentos (as partes vêm de equipamento_partes).
+const CAMPOS_EQUIPAMENTO = `e.id, e.modelo_id AS modeloId, e.cliente_id AS clienteId,
+            e.conjunto_id AS conjuntoId, e.observacoes, e.video_url AS videoUrl,
+            e.telegram_message_ids AS telegramMessageIds, m.nome AS modelo,
+            c.nome AS clienteNome, c.codigo AS clienteCodigo, c.local AS clienteLocal,
+            g.nome AS conjuntoNome, g.codigo AS conjuntoCodigo`;
+const JUNCOES_EQUIPAMENTO = `FROM equipamentos_cadastrados e
+     JOIN modelos_equipamentos m ON m.id = e.modelo_id
+     LEFT JOIN clientes c ON c.id = e.cliente_id
+     LEFT JOIN conjuntos_equipamentos g ON g.id = e.conjunto_id`;
 
 function buscarEquipamento(id, callback) {
   db.get(
-    `SELECT e.id, e.modelo_id AS modeloId, e.cliente_id AS clienteId,
-            e.conjunto_id AS conjuntoId, e.caixa_comando AS caixaComando,
-            e.parte_mecanica AS parteMecanica, e.observacoes,
-            e.painel_eletrico AS painelEletrico, e.caixa_sensor AS caixaSensor,
-            e.sensor, e.foto_painel_url AS fotoPainelUrl,
-            e.foto_caixa_sensor_url AS fotoCaixaSensorUrl,
-            e.foto_sensor_url AS fotoSensorUrl,
-            e.foto_caixa_url AS fotoCaixaUrl, e.foto_mecanica_url AS fotoMecanicaUrl,
-            e.foto_url AS fotoUrl, e.video_url AS videoUrl,
-            e.telegram_message_ids AS telegramMessageIds, m.nome AS modelo,
-            c.nome AS clienteNome, c.codigo AS clienteCodigo, c.local AS clienteLocal,
-            g.nome AS conjuntoNome, g.codigo AS conjuntoCodigo,
-            m.tem_caixa_comando AS temCaixaComando,
-            m.tem_parte_mecanica AS temParteMecanica
-     FROM equipamentos_cadastrados e
-     JOIN modelos_equipamentos m ON m.id = e.modelo_id
-     LEFT JOIN clientes c ON c.id = e.cliente_id
-     LEFT JOIN conjuntos_equipamentos g ON g.id = e.conjunto_id
-     WHERE e.id = ?`,
+    `SELECT ${CAMPOS_EQUIPAMENTO} ${JUNCOES_EQUIPAMENTO} WHERE e.id = ?`,
     [id],
     (error, equipamento) => {
       if (error || !equipamento) return callback(error, equipamento);
@@ -469,12 +424,7 @@ async function excluirEquipamentoCompleto(id) {
   await apagarMensagensTelegram(idsTelegram(equipamento));
   await executar('DELETE FROM equipamentos_cadastrados WHERE id = ?', [id]);
   await executar('DELETE FROM equipamento_partes WHERE equipamento_id = ?', [id]);
-  for (const url of [
-    equipamento.fotoCaixaUrl, equipamento.fotoMecanicaUrl,
-    equipamento.fotoPainelUrl, equipamento.fotoCaixaSensorUrl,
-    equipamento.fotoSensorUrl, equipamento.videoUrl,
-    ...(equipamento.partes || []).map((parte) => parte.fotoUrl)
-  ]) {
+  for (const url of [equipamento.videoUrl, ...(equipamento.partes || []).map((parte) => parte.fotoUrl)]) {
     const arquivo = arquivoDoEquipamento(url);
     if (arquivo) fs.rmSync(arquivo, { force: true });
   }
@@ -561,20 +511,12 @@ function enviarErro(res, status, mensagem) {
 
 // O modelo define as partes possíveis; cada equipamento pode incluir só algumas
 // (por exemplo, vender apenas o sensor ou apenas a caixa). O formulário envia
-// `partesIncluidas` (lista JSON). As partes do modelo que ficarem fora da lista
-// são desligadas para este equipamento: o código fica vazio e a foto é descartada.
-// Sem o campo, todas as partes do modelo valem (comportamento anterior).
-const PARTES_EQUIPAMENTO = [
-  { chave: 'caixaComando', coluna: 'tem_caixa_comando', foto: 'fotoCaixa' },
-  { chave: 'parteMecanica', coluna: 'tem_parte_mecanica', foto: 'fotoMecanica' },
-  { chave: 'painelEletrico', coluna: 'tem_painel_eletrico', foto: 'fotoPainel' },
-  { chave: 'caixaSensor', coluna: 'tem_caixa_sensor', foto: 'fotoCaixaSensor' },
-  { chave: 'sensor', coluna: 'tem_sensor', foto: 'fotoSensor' }
-];
-
-function aplicarPartesIncluidas(modelo, body, files, personalizadas = []) {
+// `partesIncluidas` (lista JSON de "parte_<id>"). As partes do modelo que ficarem
+// fora da lista são desligadas para este equipamento: sem código e sem foto.
+// Sem o campo, todas as partes do modelo valem.
+function aplicarPartesIncluidas(body, files, partesModelo = []) {
   const fotosExcluidas = new Set();
-  if (body.partesIncluidas === undefined) return { fotosExcluidas, ativas: personalizadas };
+  if (body.partesIncluidas === undefined) return { fotosExcluidas, ativas: partesModelo };
 
   let lista;
   try {
@@ -584,20 +526,11 @@ function aplicarPartesIncluidas(modelo, body, files, personalizadas = []) {
   }
   if (!Array.isArray(lista)) return { erro: 'Não foi possível ler as partes selecionadas.' };
 
-  const modeloTinhaPartes = personalizadas.length > 0 || PARTES_EQUIPAMENTO.some((parte) => modelo[parte.coluna]);
-  for (const parte of PARTES_EQUIPAMENTO) {
-    if (modelo[parte.coluna] && !lista.includes(parte.chave)) {
-      modelo[parte.coluna] = 0;
-      fotosExcluidas.add(parte.foto);
-    }
-  }
-  const ativas = personalizadas.filter((parte) => lista.includes(`parte_${parte.id}`));
-  for (const parte of personalizadas) {
+  const ativas = partesModelo.filter((parte) => lista.includes(`parte_${parte.id}`));
+  for (const parte of partesModelo) {
     if (!ativas.includes(parte)) fotosExcluidas.add(`fotoParte_${parte.id}`);
   }
-  if (modeloTinhaPartes && !ativas.length && !PARTES_EQUIPAMENTO.some((parte) => modelo[parte.coluna])) {
-    return { erro: 'Selecione ao menos uma parte do equipamento.' };
-  }
+  if (partesModelo.length && !ativas.length) return { erro: 'Selecione ao menos uma parte do equipamento.' };
 
   for (const foto of fotosExcluidas) {
     if (files?.[foto]) {
@@ -608,6 +541,17 @@ function aplicarPartesIncluidas(modelo, body, files, personalizadas = []) {
   return { fotosExcluidas, ativas };
 }
 
+// Valida o código (6 dígitos) de cada parte ativa e a unicidade. Devolve [status, mensagem] ou null.
+async function validarCodigosDasPartes(body, ativas, equipamentoId) {
+  for (const parte of ativas) {
+    if (!/^\d{6}$/.test(String(body[`parteCodigo_${parte.id}`] || '').trim())) {
+      return [400, `Informe o código de ${parte.nome} com exatamente 6 dígitos.`];
+    }
+  }
+  const erro = await verificarCodigosDisponiveis(ativas.map((parte) => body[`parteCodigo_${parte.id}`]), equipamentoId);
+  return erro ? [409, erro] : null;
+}
+
 function removerUploads(files) {
   for (const arquivo of Object.values(files || {}).flat()) {
     fs.rmSync(path.join(uploadDirectory, arquivo.filename), { force: true });
@@ -615,10 +559,9 @@ function removerUploads(files) {
 }
 
 // ───────────── Partes personalizadas ─────────────
-// Além das partes padrão, o usuário cria partes próprias (ex.: "Sensor de umidade
-// e temperatura"), liga cada uma aos modelos que a possuem e, em cada equipamento,
-// informa código (6 dígitos) e foto.
-const NOMES_DAS_PARTES_PADRAO = ['caixa de comando', 'parte mecanica', 'painel eletrico', 'caixa do mcc', 'caixa do sensor', 'sensor'];
+// Todas as partes (caixa de comando, sensor etc.) são cadastros do usuário: podem
+// ser criadas, renomeadas e excluídas. Cada uma é ligada aos modelos que a possuem
+// e, em cada equipamento, tem código (6 dígitos) e foto.
 
 function semAcento(texto) {
   return String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -649,7 +592,7 @@ function listarPartesDoModelo(modeloId) {
   return consultar(
     `SELECT p.id, p.nome FROM modelo_partes mp
      JOIN partes_personalizadas p ON p.id = mp.parte_id
-     WHERE mp.modelo_id = ? ORDER BY p.nome COLLATE NOCASE`,
+     WHERE mp.modelo_id = ? ORDER BY p.ordem, p.id`,
     [modeloId]
   );
 }
@@ -659,7 +602,7 @@ function carregarPartesDoEquipamento(equipamentoId) {
     `SELECT ep.parte_id AS parteId, p.nome, ep.codigo, ep.foto_url AS fotoUrl
      FROM equipamento_partes ep
      JOIN partes_personalizadas p ON p.id = ep.parte_id
-     WHERE ep.equipamento_id = ? ORDER BY p.nome COLLATE NOCASE`,
+     WHERE ep.equipamento_id = ? ORDER BY p.ordem, p.id`,
     [equipamentoId]
   );
 }
@@ -669,7 +612,7 @@ async function anexarPartes(equipamentos) {
     `SELECT ep.equipamento_id AS equipamentoId, ep.parte_id AS parteId, p.nome, ep.codigo, ep.foto_url AS fotoUrl
      FROM equipamento_partes ep
      JOIN partes_personalizadas p ON p.id = ep.parte_id
-     ORDER BY p.nome COLLATE NOCASE`
+     ORDER BY p.ordem, p.id`
   );
   for (const equipamento of equipamentos) {
     equipamento.partes = linhas
@@ -728,9 +671,6 @@ async function validarNomeDaParte(valor, idAtual) {
   const nome = normalizarNomeParte(valor);
   if (!nome) return { erro: [400, 'Informe o nome da parte.'] };
   if (nome.length > 60) return { erro: [400, 'O nome da parte pode ter no máximo 60 caracteres.'] };
-  if (NOMES_DAS_PARTES_PADRAO.includes(semAcento(nome))) {
-    return { erro: [409, 'Esse nome já é de uma parte padrão. Escolha outro nome.'] };
-  }
   const existentes = await consultar('SELECT id, nome FROM partes_personalizadas');
   if (existentes.some((parte) => String(parte.id) !== String(idAtual) && semAcento(parte.nome) === semAcento(nome))) {
     return { erro: [409, 'Já existe uma parte com esse nome.'] };
@@ -744,7 +684,7 @@ router.get('/partes', async (_req, res) => {
       `SELECT p.id, p.nome,
               (SELECT COUNT(*) FROM modelo_partes mp WHERE mp.parte_id = p.id) AS modelos,
               (SELECT COUNT(*) FROM equipamento_partes ep WHERE ep.parte_id = p.id) AS equipamentos
-       FROM partes_personalizadas p ORDER BY p.nome COLLATE NOCASE`
+       FROM partes_personalizadas p ORDER BY p.ordem, p.id`
     ));
   } catch {
     return enviarErro(res, 500, 'Não foi possível carregar as partes.');
@@ -802,119 +742,59 @@ router.delete('/partes/:id', async (req, res) => {
   }
 });
 
-router.get('/modelos', (_req, res) => {
-  db.all(
-    `SELECT id, nome, tem_caixa_comando AS temCaixaComando,
-            tem_parte_mecanica AS temParteMecanica,
-            tem_painel_eletrico AS temPainelEletrico,
-            tem_caixa_sensor AS temCaixaSensor,
-            tem_sensor AS temSensor
-     FROM modelos_equipamentos
-     ORDER BY nome`,
-    async (error, modelos) => {
-      if (error) {
-        return enviarErro(res, 500, 'Não foi possível carregar os modelos.');
-      }
-
-      try {
-        const vinculos = await consultar(
-          `SELECT mp.modelo_id AS modeloId, p.id, p.nome FROM modelo_partes mp
-           JOIN partes_personalizadas p ON p.id = mp.parte_id ORDER BY p.nome COLLATE NOCASE`
-        );
-        for (const modelo of modelos) {
-          modelo.partesPersonalizadas = vinculos
-            .filter((vinculo) => vinculo.modeloId === modelo.id)
-            .map(({ id, nome }) => ({ id, nome }));
-        }
-        return res.json(modelos);
-      } catch {
-        return enviarErro(res, 500, 'Não foi possível carregar as partes dos modelos.');
-      }
+router.get('/modelos', async (_req, res) => {
+  try {
+    const modelos = await consultar('SELECT id, nome FROM modelos_equipamentos ORDER BY nome');
+    const vinculos = await consultar(
+      `SELECT mp.modelo_id AS modeloId, p.id, p.nome FROM modelo_partes mp
+       JOIN partes_personalizadas p ON p.id = mp.parte_id ORDER BY p.ordem, p.id`
+    );
+    for (const modelo of modelos) {
+      modelo.partes = vinculos
+        .filter((vinculo) => vinculo.modeloId === modelo.id)
+        .map(({ id, nome }) => ({ id, nome }));
     }
-  );
+    return res.json(modelos);
+  } catch {
+    return enviarErro(res, 500, 'Não foi possível carregar os modelos.');
+  }
 });
 
-router.post('/modelos', (req, res) => {
-  const { nome, temCaixaComando, temParteMecanica, temPainelEletrico, temCaixaSensor, temSensor } = req.body;
-  const temPainel = Boolean(temPainelEletrico);
-  const temCaixaMcc = Boolean(temCaixaSensor);
-  const temSensorParte = Boolean(temSensor);
-
-  if (!nome || !nome.trim()) {
-    return enviarErro(res, 400, 'Informe o nome do equipamento.');
-  }
-
-  db.run(
-    `INSERT INTO modelos_equipamentos
-      (nome, tem_caixa_comando, tem_parte_mecanica, tem_painel_eletrico, tem_caixa_sensor, tem_sensor)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [
-      nome.trim(),
-      temCaixaComando ? 1 : 0,
-      temParteMecanica ? 1 : 0,
-      temPainel ? 1 : 0,
-      temCaixaMcc ? 1 : 0,
-      temSensorParte ? 1 : 0
-    ],
-    function (error) {
-      if (error && error.code === 'SQLITE_CONSTRAINT') {
-        return enviarErro(res, 409, 'Já existe um modelo com esse nome.');
-      }
-      if (error) {
-        return enviarErro(res, 500, 'Não foi possível cadastrar o modelo.');
-      }
-
-      registrarMovimentacao('🧩', 'MODELO CADASTRADO', `${nome} | id ${this.lastID}`);
-      const novoId = this.lastID;
-      return definirPartesDoModelo(novoId, req.body.partesPersonalizadas)
-        .then(() => res.status(201).json({
-          id: novoId,
-          nome: nome.trim(),
-          temCaixaComando: Boolean(temCaixaComando),
-          temParteMecanica: Boolean(temParteMecanica)
-          ,temPainelEletrico: temPainel
-          ,temCaixaSensor: temCaixaMcc
-          ,temSensor: temSensorParte
-        }))
-        .catch(() => enviarErro(res, 500, 'O modelo foi criado, mas não foi possível salvar as partes personalizadas.'));
+router.post('/modelos', async (req, res) => {
+  const nome = String(req.body.nome || '').trim();
+  if (!nome) return enviarErro(res, 400, 'Informe o nome do equipamento.');
+  try {
+    const resultado = await executar('INSERT INTO modelos_equipamentos (nome) VALUES (?)', [nome]);
+    registrarMovimentacao('🧩', 'MODELO CADASTRADO', `${nome} | id ${resultado.lastID}`);
+    try {
+      await definirPartesDoModelo(resultado.lastID, req.body.partes);
+    } catch {
+      return enviarErro(res, 500, 'O modelo foi criado, mas não foi possível salvar as partes.');
     }
-  );
+    return res.status(201).json({ id: resultado.lastID, nome });
+  } catch (error) {
+    if (error.code === 'SQLITE_CONSTRAINT') return enviarErro(res, 409, 'Já existe um modelo com esse nome.');
+    return enviarErro(res, 500, 'Não foi possível cadastrar o modelo.');
+  }
 });
 
-router.put('/modelos/:id', (req, res) => {
-  const { nome, temCaixaComando, temParteMecanica, temPainelEletrico, temCaixaSensor, temSensor } = req.body;
-  const temPainel = Boolean(temPainelEletrico);
-  const temCaixaMcc = Boolean(temCaixaSensor);
-  const temSensorParte = Boolean(temSensor);
-
-  if (!nome || !nome.trim()) {
-    return enviarErro(res, 400, 'Informe o nome do equipamento.');
-  }
-
-  db.run(
-    `UPDATE modelos_equipamentos
-     SET nome = ?, tem_caixa_comando = ?, tem_parte_mecanica = ?,
-         tem_painel_eletrico = ?, tem_caixa_sensor = ?, tem_sensor = ?
-     WHERE id = ?`,
-    [nome.trim(), temCaixaComando ? 1 : 0, temParteMecanica ? 1 : 0,
-      temPainel ? 1 : 0, temCaixaMcc ? 1 : 0, temSensorParte ? 1 : 0, req.params.id],
-    function (error) {
-      if (error && error.code === 'SQLITE_CONSTRAINT') {
-        return enviarErro(res, 409, 'Já existe um modelo com esse nome.');
-      }
-      if (error) {
-        return enviarErro(res, 500, 'Não foi possível atualizar o modelo.');
-      }
-      if (!this.changes) {
-        return enviarErro(res, 404, 'Modelo não encontrado.');
-      }
-
-      registrarMovimentacao('✏️', 'MODELO ATUALIZADO', `${nome} | id ${req.params.id}`);
-      return definirPartesDoModelo(req.params.id, req.body.partesPersonalizadas)
-        .then(() => res.json({ mensagem: 'Modelo atualizado com sucesso.' }))
-        .catch(() => enviarErro(res, 500, 'O modelo foi atualizado, mas não foi possível salvar as partes personalizadas.'));
+router.put('/modelos/:id', async (req, res) => {
+  const nome = String(req.body.nome || '').trim();
+  if (!nome) return enviarErro(res, 400, 'Informe o nome do equipamento.');
+  try {
+    const resultado = await executar('UPDATE modelos_equipamentos SET nome = ? WHERE id = ?', [nome, req.params.id]);
+    if (!resultado.changes) return enviarErro(res, 404, 'Modelo não encontrado.');
+    registrarMovimentacao('✏️', 'MODELO ATUALIZADO', `${nome} | id ${req.params.id}`);
+    try {
+      await definirPartesDoModelo(req.params.id, req.body.partes);
+    } catch {
+      return enviarErro(res, 500, 'O modelo foi atualizado, mas não foi possível salvar as partes.');
     }
-  );
+    return res.json({ mensagem: 'Modelo atualizado com sucesso.' });
+  } catch (error) {
+    if (error.code === 'SQLITE_CONSTRAINT') return enviarErro(res, 409, 'Já existe um modelo com esse nome.');
+    return enviarErro(res, 500, 'Não foi possível atualizar o modelo.');
+  }
 });
 
 router.delete('/modelos/:id', (req, res) => {
@@ -953,166 +833,52 @@ router.delete('/modelos/:id', (req, res) => {
   );
 });
 
-router.post('/', upload.any(), agruparArquivos, carregarPartesDoModelo, (req, res) => {
-  const { modeloId, clienteId, conjuntoId, caixaComando, parteMecanica, painelEletrico, caixaSensor, sensor, observacoes } = req.body;
-
-  if (!modeloId || !clienteId || !conjuntoId) {
+router.post('/', upload.any(), agruparArquivos, carregarPartesDoModelo, async (req, res) => {
+  const { modeloId, clienteId, conjuntoId, observacoes } = req.body;
+  const falhar = (status, mensagemErro) => {
     removerUploads(req.files);
-    return enviarErro(res, 400, 'Selecione o cliente, o conjunto e o modelo do equipamento.');
-  }
+    return enviarErro(res, status, mensagemErro);
+  };
+  if (!modeloId || !clienteId || !conjuntoId) return falhar(400, 'Selecione o cliente, o conjunto e o modelo do equipamento.');
 
-  db.get(
-    `SELECT tem_caixa_comando, tem_parte_mecanica, tem_painel_eletrico, tem_caixa_sensor, tem_sensor
-     FROM modelos_equipamentos WHERE id = ?`,
-    [modeloId],
-    (modeloError, modelo) => {
-      if (modeloError) {
-        removerUploads(req.files);
-        return enviarErro(res, 500, 'Não foi possível validar o modelo.');
-      }
-      if (!modelo) {
-        removerUploads(req.files);
-        return enviarErro(res, 404, 'Modelo de equipamento não encontrado.');
-      }
-      const partes = aplicarPartesIncluidas(modelo, req.body, req.files, req.partesModelo);
-      if (partes.erro) {
-        removerUploads(req.files);
-        return enviarErro(res, 400, partes.erro);
-      }
-      db.get('SELECT id FROM conjuntos_equipamentos WHERE id = ? AND cliente_id = ?', [conjuntoId, clienteId], (conjuntoError, conjunto) => {
-          if (conjuntoError || !conjunto) {
-            removerUploads(req.files);
-            return enviarErro(res, 400, 'Conjunto não encontrado para o cliente selecionado.');
-          }
-          return inserirEquipamento();
-        });
+  try {
+    const modelo = await consultarUm('SELECT id FROM modelos_equipamentos WHERE id = ?', [modeloId]);
+    if (!modelo) return falhar(404, 'Modelo de equipamento não encontrado.');
+    const partes = aplicarPartesIncluidas(req.body, req.files, req.partesModelo);
+    if (partes.erro) return falhar(400, partes.erro);
+    const conjunto = await consultarUm('SELECT id FROM conjuntos_equipamentos WHERE id = ? AND cliente_id = ?', [conjuntoId, clienteId]);
+    if (!conjunto) return falhar(400, 'Conjunto não encontrado para o cliente selecionado.');
+    const erroCodigo = await validarCodigosDasPartes(req.body, partes.ativas, null);
+    if (erroCodigo) return falhar(...erroCodigo);
 
-      async function inserirEquipamento() {
-      if (modelo.tem_caixa_comando && !/^\d{6}$/.test(String(caixaComando || '').trim())) {
-        removerUploads(req.files);
-        return enviarErro(res, 400, 'Informe o código da caixa de comando com exatamente 6 dígitos.');
-      }
-      if (modelo.tem_parte_mecanica && !/^\d{6}$/.test(String(parteMecanica || '').trim())) {
-        removerUploads(req.files);
-        return enviarErro(res, 400, 'Informe o código da parte mecânica com exatamente 6 dígitos.');
-      }
-      for (const [valor, ativo, nome] of [
-        [painelEletrico, modelo.tem_painel_eletrico, 'painel elétrico'],
-        [caixaSensor, modelo.tem_caixa_sensor, 'caixa do MCC'],
-        [sensor, modelo.tem_sensor, 'sensor']
-      ]) {
-        if (ativo && !/^\d{6}$/.test(String(valor || '').trim())) {
-          removerUploads(req.files);
-          return enviarErro(res, 400, `Informe o código do ${nome} com exatamente 6 dígitos.`);
-        }
-      }
-      for (const parte of partes.ativas) {
-        if (!/^\d{6}$/.test(String(req.body[`parteCodigo_${parte.id}`] || '').trim())) {
-          removerUploads(req.files);
-          return enviarErro(res, 400, `Informe o código de ${parte.nome} com exatamente 6 dígitos.`);
-        }
-      }
-      let codigoErro;
-      try {
-        codigoErro = await new Promise((resolve, reject) => {
-          verificarCodigosDisponiveis({
-            caixaComando: modelo.tem_caixa_comando ? caixaComando : null,
-            parteMecanica: modelo.tem_parte_mecanica ? parteMecanica : null,
-            painelEletrico: modelo.tem_painel_eletrico ? painelEletrico : null,
-            caixaSensor: modelo.tem_caixa_sensor ? caixaSensor : null,
-            sensor: modelo.tem_sensor ? sensor : null,
-            ...codigosDasPartes(partes.ativas, req.body)
-          }, null, (error, mensagem) => error ? reject(error) : resolve(mensagem));
-        });
-      } catch {
-        removerUploads(req.files);
-        return enviarErro(res, 500, 'Não foi possível verificar os códigos do equipamento.');
-      }
-      if (codigoErro) {
-        removerUploads(req.files);
-        return enviarErro(res, 409, codigoErro);
-      }
-
-      const fotoCaixa = req.files?.fotoCaixa?.[0];
-      const fotoMecanica = req.files?.fotoMecanica?.[0];
-      const fotoPainel = req.files?.fotoPainel?.[0];
-      const fotoCaixaSensor = req.files?.fotoCaixaSensor?.[0];
-      const fotoSensor = req.files?.fotoSensor?.[0];
-      const video = req.files?.video?.[0];
-      db.run(
-        `INSERT INTO equipamentos_cadastrados
-          (modelo_id, cliente_id, conjunto_id, caixa_comando, parte_mecanica, painel_eletrico, caixa_sensor, sensor, observacoes, foto_caixa_url, foto_mecanica_url, foto_painel_url, foto_caixa_sensor_url, foto_sensor_url, video_url)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          modeloId,
-          clienteId || null,
-          conjuntoId,
-          modelo.tem_caixa_comando ? (caixaComando || null) : null,
-          modelo.tem_parte_mecanica ? (parteMecanica || null) : null,
-          modelo.tem_painel_eletrico ? (painelEletrico || null) : null,
-          modelo.tem_caixa_sensor ? (caixaSensor || null) : null,
-          modelo.tem_sensor ? (sensor || null) : null,
-          observacoes || null,
-          fotoCaixa ? `/uploads/${fotoCaixa.filename}` : null,
-          fotoMecanica ? `/uploads/${fotoMecanica.filename}` : null,
-          fotoPainel ? `/uploads/${fotoPainel.filename}` : null,
-          fotoCaixaSensor ? `/uploads/${fotoCaixaSensor.filename}` : null,
-          fotoSensor ? `/uploads/${fotoSensor.filename}` : null,
-          video ? `/uploads/${video.filename}` : null
-        ],
-        function (error) {
-          if (error) removerUploads(req.files);
-          if (error) {
-            return enviarErro(res, 500, 'Não foi possível cadastrar o equipamento.');
-          }
-
-          registrarMovimentacao('🛠️', 'EQUIPAMENTO CADASTRADO', `id ${this.lastID}`);
-          const novoId = this.lastID;
-          return salvarPartesDoEquipamento(novoId, partes.ativas, req.body, req.files)
-            .then(() => res.status(201).json({ id: novoId }))
-            .catch(() => {
-              db.run('DELETE FROM equipamentos_cadastrados WHERE id = ?', [novoId]);
-              db.run('DELETE FROM equipamento_partes WHERE equipamento_id = ?', [novoId]);
-              removerUploads(req.files);
-              return enviarErro(res, 500, 'Não foi possível cadastrar as partes do equipamento.');
-            });
-        }
-      );
-      }
+    const video = req.files?.video?.[0];
+    const resultado = await executar(
+      `INSERT INTO equipamentos_cadastrados (modelo_id, cliente_id, conjunto_id, observacoes, video_url)
+       VALUES (?, ?, ?, ?, ?)`,
+      [modeloId, clienteId, conjuntoId, observacoes || null, video ? `/uploads/${video.filename}` : null]
+    );
+    try {
+      await salvarPartesDoEquipamento(resultado.lastID, partes.ativas, req.body, req.files);
+    } catch {
+      await executar('DELETE FROM equipamentos_cadastrados WHERE id = ?', [resultado.lastID]).catch(() => {});
+      await executar('DELETE FROM equipamento_partes WHERE equipamento_id = ?', [resultado.lastID]).catch(() => {});
+      return falhar(500, 'Não foi possível cadastrar as partes do equipamento.');
     }
-  );
+    registrarMovimentacao('🛠️', 'EQUIPAMENTO CADASTRADO', `id ${resultado.lastID}`);
+    return res.status(201).json({ id: resultado.lastID });
+  } catch {
+    return falhar(500, 'Não foi possível cadastrar o equipamento.');
+  }
 });
 
-router.get('/', (_req, res) => {
-  db.all(
-    `SELECT e.id, e.modelo_id AS modeloId, e.cliente_id AS clienteId,
-            e.conjunto_id AS conjuntoId,
-            c.nome AS clienteNome, c.codigo AS clienteCodigo, c.local AS clienteLocal,
-            g.nome AS conjuntoNome, g.codigo AS conjuntoCodigo,
-            e.caixa_comando AS caixaComando,
-            e.parte_mecanica AS parteMecanica, e.observacoes,
-            e.painel_eletrico AS painelEletrico, e.caixa_sensor AS caixaSensor,
-            e.sensor, e.foto_painel_url AS fotoPainelUrl,
-            e.foto_caixa_sensor_url AS fotoCaixaSensorUrl,
-            e.foto_sensor_url AS fotoSensorUrl,
-            e.foto_caixa_url AS fotoCaixaUrl, e.foto_mecanica_url AS fotoMecanicaUrl,
-            e.foto_url AS fotoUrl, e.video_url AS videoUrl,
-            m.nome AS modelo
-     FROM equipamentos_cadastrados e
-     JOIN modelos_equipamentos m ON m.id = e.modelo_id
-     LEFT JOIN clientes c ON c.id = e.cliente_id
-     LEFT JOIN conjuntos_equipamentos g ON g.id = e.conjunto_id
-     ORDER BY e.id DESC`,
-    (error, equipamentos) => {
-      if (error) {
-        return enviarErro(res, 500, 'Não foi possível carregar os equipamentos.');
-      }
-
-      return anexarPartes(equipamentos)
-        .then(() => res.json(equipamentos))
-        .catch(() => enviarErro(res, 500, 'Não foi possível carregar as partes dos equipamentos.'));
-    }
-  );
+router.get('/', async (_req, res) => {
+  try {
+    const equipamentos = await consultar(`SELECT ${CAMPOS_EQUIPAMENTO} ${JUNCOES_EQUIPAMENTO} ORDER BY e.id DESC`);
+    await anexarPartes(equipamentos);
+    return res.json(equipamentos);
+  } catch {
+    return enviarErro(res, 500, 'Não foi possível carregar os equipamentos.');
+  }
 });
 
 router.get('/:id', (req, res) => {
@@ -1123,204 +889,84 @@ router.get('/:id', (req, res) => {
   });
 });
 
-router.put('/:id', upload.any(), agruparArquivos, carregarPartesDoModelo, (req, res) => {
-  const { modeloId, clienteId, conjuntoId, caixaComando, parteMecanica, painelEletrico, caixaSensor, sensor, observacoes } = req.body;
-  const removendo = (nome) => req.body[nome] === '1';
-  if (!modeloId || !clienteId || !conjuntoId) {
+router.put('/:id', upload.any(), agruparArquivos, carregarPartesDoModelo, async (req, res) => {
+  const { modeloId, clienteId, conjuntoId, observacoes } = req.body;
+  const falhar = (status, mensagemErro) => {
     removerUploads(req.files);
-    return enviarErro(res, 400, 'Selecione o cliente, o conjunto e o modelo do equipamento.');
+    return enviarErro(res, status, mensagemErro);
+  };
+  if (!modeloId || !clienteId || !conjuntoId) return falhar(400, 'Selecione o cliente, o conjunto e o modelo do equipamento.');
+
+  let equipamento;
+  let modelo;
+  let cliente;
+  let partes;
+  let partesNovas;
+  let videoUrl;
+  try {
+    equipamento = await buscarEquipamentoComPromessa(req.params.id);
+    if (!equipamento) return falhar(404, 'Equipamento não encontrado.');
+    modelo = await consultarUm('SELECT id, nome FROM modelos_equipamentos WHERE id = ?', [modeloId]);
+    if (!modelo) return falhar(404, 'Modelo de equipamento não encontrado.');
+    partes = aplicarPartesIncluidas(req.body, req.files, req.partesModelo);
+    if (partes.erro) return falhar(400, partes.erro);
+    cliente = await consultarUm(
+      `SELECT g.id, g.nome AS conjuntoNome, g.codigo AS conjuntoCodigo,
+              c.nome AS clienteNome, c.codigo AS clienteCodigo, c.local AS clienteLocal
+       FROM conjuntos_equipamentos g JOIN clientes c ON c.id = g.cliente_id
+       WHERE g.id = ? AND g.cliente_id = ?`,
+      [conjuntoId, clienteId]
+    );
+    if (!cliente) return falhar(400, 'Conjunto não encontrado para o cliente selecionado.');
+    const erroCodigo = await validarCodigosDasPartes(req.body, partes.ativas, req.params.id);
+    if (erroCodigo) return falhar(...erroCodigo);
+
+    const video = req.files?.video?.[0];
+    videoUrl = video ? `/uploads/${video.filename}` : (req.body.removerVideo === '1' ? null : equipamento.videoUrl);
+    await executar(
+      `UPDATE equipamentos_cadastrados
+       SET modelo_id = ?, cliente_id = ?, conjunto_id = ?, observacoes = ?, video_url = ?, telegram_message_ids = NULL
+       WHERE id = ?`,
+      [modeloId, clienteId, conjuntoId, observacoes || null, videoUrl || null, req.params.id]
+    );
+    partesNovas = await salvarPartesDoEquipamento(
+      req.params.id, partes.ativas, req.body, req.files,
+      new Map((equipamento.partes || []).map((parte) => [parte.parteId, parte.fotoUrl]))
+    );
+  } catch {
+    return falhar(500, 'Não foi possível atualizar o equipamento.');
   }
 
-  buscarEquipamento(req.params.id, (equipamentoError, equipamento) => {
-    if (equipamentoError) {
-      removerUploads(req.files);
-      return enviarErro(res, 500, 'Não foi possível carregar o equipamento.');
+  // Remove do disco as mídias que deixaram de ser usadas.
+  const urlsAtuais = new Set([videoUrl, ...partesNovas.map((parte) => parte.fotoUrl)].filter(Boolean));
+  for (const url of [equipamento.videoUrl, ...(equipamento.partes || []).map((parte) => parte.fotoUrl)]) {
+    if (url && !urlsAtuais.has(url)) {
+      const antigo = arquivoDoEquipamento(url);
+      if (antigo) fs.rmSync(antigo, { force: true });
     }
-    if (!equipamento) {
-      removerUploads(req.files);
-      return enviarErro(res, 404, 'Equipamento não encontrado.');
-    }
+  }
 
-    db.get(
-      'SELECT nome, tem_caixa_comando, tem_parte_mecanica, tem_painel_eletrico, tem_caixa_sensor, tem_sensor FROM modelos_equipamentos WHERE id = ?',
-      [modeloId],
-      (modeloError, modelo) => {
-        if (modeloError) {
-          removerUploads(req.files);
-          return enviarErro(res, 500, 'Não foi possível validar o modelo.');
-        }
-        if (!modelo) {
-          removerUploads(req.files);
-          return enviarErro(res, 404, 'Modelo de equipamento não encontrado.');
-        }
-        const partes = aplicarPartesIncluidas(modelo, req.body, req.files, req.partesModelo);
-        if (partes.erro) {
-          removerUploads(req.files);
-          return enviarErro(res, 400, partes.erro);
-        }
-        db.get(`SELECT g.id, g.nome AS conjuntoNome, g.codigo AS conjuntoCodigo,
-                       c.nome AS clienteNome, c.codigo AS clienteCodigo, c.local AS clienteLocal
-                FROM conjuntos_equipamentos g
-                JOIN clientes c ON c.id = g.cliente_id
-                WHERE g.id = ? AND g.cliente_id = ?`, [conjuntoId, clienteId], (clienteError, cliente) => {
-            if (clienteError || !cliente) {
-              removerUploads(req.files);
-              return enviarErro(res, 400, 'Conjunto não encontrado para o cliente selecionado.');
-            }
-            return atualizarEquipamento(cliente);
-          });
-
-        async function atualizarEquipamento(cliente) {
-        if (modelo.tem_caixa_comando && !/^\d{6}$/.test(String(caixaComando || '').trim())) {
-          removerUploads(req.files);
-          return enviarErro(res, 400, 'Informe o código da caixa de comando com exatamente 6 dígitos.');
-        }
-        if (modelo.tem_parte_mecanica && !/^\d{6}$/.test(String(parteMecanica || '').trim())) {
-          removerUploads(req.files);
-          return enviarErro(res, 400, 'Informe o código da parte mecânica com exatamente 6 dígitos.');
-        }
-        for (const [valor, ativo, nome] of [
-          [painelEletrico, modelo.tem_painel_eletrico, 'painel elétrico'],
-          [caixaSensor, modelo.tem_caixa_sensor, 'caixa do MCC'],
-          [sensor, modelo.tem_sensor, 'sensor']
-        ]) {
-          if (ativo && !/^\d{6}$/.test(String(valor || '').trim())) {
-            removerUploads(req.files);
-            return enviarErro(res, 400, `Informe o código do ${nome} com exatamente 6 dígitos.`);
-          }
-        }
-        for (const parte of partes.ativas) {
-          if (!/^\d{6}$/.test(String(req.body[`parteCodigo_${parte.id}`] || '').trim())) {
-            removerUploads(req.files);
-            return enviarErro(res, 400, `Informe o código de ${parte.nome} com exatamente 6 dígitos.`);
-          }
-        }
-        let codigoErro;
-        try {
-          codigoErro = await new Promise((resolve, reject) => {
-            verificarCodigosDisponiveis({
-              caixaComando: modelo.tem_caixa_comando ? caixaComando : null,
-              parteMecanica: modelo.tem_parte_mecanica ? parteMecanica : null,
-              painelEletrico: modelo.tem_painel_eletrico ? painelEletrico : null,
-              caixaSensor: modelo.tem_caixa_sensor ? caixaSensor : null,
-              sensor: modelo.tem_sensor ? sensor : null,
-              ...codigosDasPartes(partes.ativas, req.body)
-            }, req.params.id, (error, mensagem) => error ? reject(error) : resolve(mensagem));
-          });
-        } catch {
-          removerUploads(req.files);
-          return enviarErro(res, 500, 'Não foi possível verificar os códigos do equipamento.');
-        }
-        if (codigoErro) {
-          removerUploads(req.files);
-          return enviarErro(res, 409, codigoErro);
-        }
-
-        const fotoCaixa = req.files?.fotoCaixa?.[0];
-        const fotoMecanica = req.files?.fotoMecanica?.[0];
-        const fotoPainel = req.files?.fotoPainel?.[0];
-        const fotoCaixaSensor = req.files?.fotoCaixaSensor?.[0];
-        const fotoSensor = req.files?.fotoSensor?.[0];
-        const video = req.files?.video?.[0];
-        const fotoCaixaUrl = fotoCaixa ? `/uploads/${fotoCaixa.filename}` : (removendo('removerFotoCaixa') || partes.fotosExcluidas.has('fotoCaixa') ? null : equipamento.fotoCaixaUrl);
-        const fotoMecanicaUrl = fotoMecanica ? `/uploads/${fotoMecanica.filename}` : (removendo('removerFotoMecanica') || partes.fotosExcluidas.has('fotoMecanica') ? null : equipamento.fotoMecanicaUrl);
-        const fotoPainelUrl = fotoPainel ? `/uploads/${fotoPainel.filename}` : (removendo('removerFotoPainel') || partes.fotosExcluidas.has('fotoPainel') ? null : equipamento.fotoPainelUrl);
-        const fotoCaixaSensorUrl = fotoCaixaSensor ? `/uploads/${fotoCaixaSensor.filename}` : (removendo('removerFotoCaixaSensor') || partes.fotosExcluidas.has('fotoCaixaSensor') ? null : equipamento.fotoCaixaSensorUrl);
-        const fotoSensorUrl = fotoSensor ? `/uploads/${fotoSensor.filename}` : (removendo('removerFotoSensor') || partes.fotosExcluidas.has('fotoSensor') ? null : equipamento.fotoSensorUrl);
-        const videoUrl = video ? `/uploads/${video.filename}` : (removendo('removerVideo') ? null : equipamento.videoUrl);
-
-        db.run(
-          `UPDATE equipamentos_cadastrados
-           SET modelo_id = ?, cliente_id = ?, conjunto_id = ?, caixa_comando = ?, parte_mecanica = ?,
-               painel_eletrico = ?, caixa_sensor = ?, sensor = ?, observacoes = ?,
-               foto_caixa_url = ?, foto_mecanica_url = ?, foto_painel_url = ?,
-               foto_caixa_sensor_url = ?, foto_sensor_url = ?, video_url = ?, telegram_message_ids = NULL
-           WHERE id = ?`,
-          [
-            modeloId,
-            clienteId || null,
-            conjuntoId,
-            modelo.tem_caixa_comando ? caixaComando.trim() : null,
-            modelo.tem_parte_mecanica ? parteMecanica.trim() : null,
-            modelo.tem_painel_eletrico ? painelEletrico.trim() : null,
-            modelo.tem_caixa_sensor ? caixaSensor.trim() : null,
-            modelo.tem_sensor ? sensor.trim() : null,
-            observacoes || null,
-            fotoCaixaUrl || null,
-            fotoMecanicaUrl || null,
-            fotoPainelUrl || null,
-            fotoCaixaSensorUrl || null,
-            fotoSensorUrl || null,
-            videoUrl || null,
-            req.params.id
-          ],
-          async function (updateError) {
-            if (updateError) {
-              removerUploads(req.files);
-              return enviarErro(res, 500, 'Não foi possível atualizar o equipamento.');
-            }
-            let partesNovas;
-            try {
-              partesNovas = await salvarPartesDoEquipamento(
-                req.params.id, partes.ativas, req.body, req.files,
-                new Map((equipamento.partes || []).map((parte) => [parte.parteId, parte.fotoUrl]))
-              );
-            } catch {
-              removerUploads(req.files);
-              return enviarErro(res, 500, 'Não foi possível atualizar as partes do equipamento.');
-            }
-            try {
-              await apagarMensagensTelegram(idsTelegram(equipamento));
-              const atualizado = {
-                ...equipamento,
-                modelo: modelo.nome,
-                clienteNome: cliente.clienteNome,
-                clienteCodigo: cliente.clienteCodigo,
-                clienteLocal: cliente.clienteLocal,
-                conjuntoNome: cliente.conjuntoNome,
-                conjuntoCodigo: cliente.conjuntoCodigo,
-                caixaComando: modelo.tem_caixa_comando ? caixaComando.trim() : null,
-                parteMecanica: modelo.tem_parte_mecanica ? parteMecanica.trim() : null,
-                painelEletrico: modelo.tem_painel_eletrico ? painelEletrico.trim() : null,
-                caixaSensor: modelo.tem_caixa_sensor ? caixaSensor.trim() : null,
-                sensor: modelo.tem_sensor ? sensor.trim() : null,
-                observacoes,
-                fotoCaixaUrl,
-                fotoMecanicaUrl,
-                fotoPainelUrl,
-                fotoCaixaSensorUrl,
-                fotoSensorUrl,
-                videoUrl,
-                partes: partesNovas
-              };
-              const ids = await enviarParaTelegram(atualizado);
-              db.run(
-                'UPDATE equipamentos_cadastrados SET telegram_message_ids = ? WHERE id = ?',
-                [JSON.stringify(ids), req.params.id]
-              );
-              for (const url of [
-                equipamento.fotoCaixaUrl, equipamento.fotoMecanicaUrl,
-                equipamento.fotoPainelUrl, equipamento.fotoCaixaSensorUrl,
-                equipamento.fotoSensorUrl, equipamento.videoUrl,
-                ...(equipamento.partes || []).map((parte) => parte.fotoUrl)
-              ]) {
-                if (url && ![fotoCaixaUrl, fotoMecanicaUrl, fotoPainelUrl, fotoCaixaSensorUrl, fotoSensorUrl, videoUrl, ...partesNovas.map((parte) => parte.fotoUrl)].includes(url)) {
-                  const antigo = arquivoDoEquipamento(url);
-                  if (antigo) fs.rmSync(antigo, { force: true });
-                }
-              }
-              registrarMovimentacao('✏️', 'EQUIPAMENTO ATUALIZADO', `id ${req.params.id} | Telegram sincronizado`);
-              return res.json({ mensagem: 'Equipamento atualizado e Telegram sincronizado.' });
-            } catch (syncError) {
-              console.error(`[Telegram] Falha ao sincronizar equipamento ${req.params.id}: ${syncError.message}`);
-              return enviarErro(res, 502, `Equipamento atualizado, mas o Telegram não foi sincronizado: ${syncError.message}`);
-            }
-          }
-        );
-        }
-      }
-    );
-  });
+  try {
+    await apagarMensagensTelegram(idsTelegram(equipamento));
+    const ids = await enviarParaTelegram({
+      ...equipamento,
+      modelo: modelo.nome,
+      clienteNome: cliente.clienteNome,
+      clienteCodigo: cliente.clienteCodigo,
+      clienteLocal: cliente.clienteLocal,
+      conjuntoNome: cliente.conjuntoNome,
+      conjuntoCodigo: cliente.conjuntoCodigo,
+      observacoes,
+      videoUrl,
+      partes: partesNovas
+    });
+    await executar('UPDATE equipamentos_cadastrados SET telegram_message_ids = ? WHERE id = ?', [JSON.stringify(ids), req.params.id]);
+    registrarMovimentacao('✏️', 'EQUIPAMENTO ATUALIZADO', `id ${req.params.id} | Telegram sincronizado`);
+    return res.json({ mensagem: 'Equipamento atualizado e Telegram sincronizado.' });
+  } catch (syncError) {
+    console.error(`[Telegram] Falha ao sincronizar equipamento ${req.params.id}: ${syncError.message}`);
+    return enviarErro(res, 502, `Equipamento atualizado, mas o Telegram não foi sincronizado: ${syncError.message}`);
+  }
 });
 
 router.delete('/:id', (req, res) => {
@@ -1332,12 +978,7 @@ router.delete('/:id', (req, res) => {
       db.run('DELETE FROM equipamentos_cadastrados WHERE id = ?', [req.params.id], function (deleteError) {
         if (deleteError) return enviarErro(res, 500, 'Não foi possível excluir o equipamento.');
         db.run('DELETE FROM equipamento_partes WHERE equipamento_id = ?', [req.params.id]);
-        for (const url of [
-          equipamento.fotoCaixaUrl, equipamento.fotoMecanicaUrl,
-          equipamento.fotoPainelUrl, equipamento.fotoCaixaSensorUrl,
-          equipamento.fotoSensorUrl, equipamento.videoUrl,
-          ...(equipamento.partes || []).map((parte) => parte.fotoUrl)
-        ]) {
+        for (const url of [equipamento.videoUrl, ...(equipamento.partes || []).map((parte) => parte.fotoUrl)]) {
           const arquivo = arquivoDoEquipamento(url);
           if (arquivo) fs.rmSync(arquivo, { force: true });
         }
@@ -1357,18 +998,7 @@ router.post('/acoes/telegram', async (req, res) => {
   if (!ids.length) return enviarErro(res, 400, 'Selecione pelo menos um equipamento.');
 
   db.all(
-    `SELECT e.id, e.caixa_comando AS caixaComando, e.parte_mecanica AS parteMecanica,
-            e.painel_eletrico AS painelEletrico, e.caixa_sensor AS caixaSensor, e.sensor,
-            e.foto_caixa_url AS fotoCaixaUrl, e.foto_mecanica_url AS fotoMecanicaUrl,
-            e.foto_painel_url AS fotoPainelUrl, e.foto_caixa_sensor_url AS fotoCaixaSensorUrl,
-            e.foto_sensor_url AS fotoSensorUrl,
-            e.foto_url AS fotoUrl, e.video_url AS videoUrl, m.nome AS modelo,
-            c.nome AS clienteNome, c.codigo AS clienteCodigo, c.local AS clienteLocal,
-            g.nome AS conjuntoNome, g.codigo AS conjuntoCodigo
-     FROM equipamentos_cadastrados e
-     JOIN modelos_equipamentos m ON m.id = e.modelo_id
-     LEFT JOIN clientes c ON c.id = e.cliente_id
-     LEFT JOIN conjuntos_equipamentos g ON g.id = e.conjunto_id
+    `SELECT ${CAMPOS_EQUIPAMENTO} ${JUNCOES_EQUIPAMENTO}
      WHERE e.id IN (${ids.map(() => '?').join(',')})`,
     ids,
     async (error, equipamentos) => {
@@ -1404,19 +1034,7 @@ router.post('/acoes/telegram', async (req, res) => {
 
 router.post('/:id/telegram', (req, res) => {
   db.get(
-    `SELECT e.id, e.caixa_comando AS caixaComando, e.parte_mecanica AS parteMecanica,
-            e.painel_eletrico AS painelEletrico, e.caixa_sensor AS caixaSensor, e.sensor,
-            e.foto_caixa_url AS fotoCaixaUrl, e.foto_mecanica_url AS fotoMecanicaUrl,
-            e.foto_painel_url AS fotoPainelUrl, e.foto_caixa_sensor_url AS fotoCaixaSensorUrl,
-            e.foto_sensor_url AS fotoSensorUrl,
-            e.foto_url AS fotoUrl, e.video_url AS videoUrl, m.nome AS modelo,
-            c.nome AS clienteNome, c.codigo AS clienteCodigo, c.local AS clienteLocal,
-            g.nome AS conjuntoNome, g.codigo AS conjuntoCodigo
-     FROM equipamentos_cadastrados e
-     JOIN modelos_equipamentos m ON m.id = e.modelo_id
-     LEFT JOIN clientes c ON c.id = e.cliente_id
-     LEFT JOIN conjuntos_equipamentos g ON g.id = e.conjunto_id
-     WHERE e.id = ?`,
+    `SELECT ${CAMPOS_EQUIPAMENTO} ${JUNCOES_EQUIPAMENTO} WHERE e.id = ?`,
     [req.params.id],
     async (error, equipamento) => {
       if (error) return enviarErro(res, 500, 'Não foi possível carregar o equipamento.');

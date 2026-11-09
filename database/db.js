@@ -8,9 +8,23 @@ fs.mkdirSync(dataDirectory, { recursive: true });
 
 const database = new sqlite3.Database(path.join(dataDirectory, 'lacretrack.db'));
 
-function executar(sql) {
+function executar(sql, params = []) {
   return new Promise((resolve, reject) => {
-    database.run(sql, (error) => (error ? reject(error) : resolve()));
+    database.run(sql, params, function (error) {
+      return error ? reject(error) : resolve({ lastID: this.lastID, changes: this.changes });
+    });
+  });
+}
+
+function consultar(sql, params = []) {
+  return new Promise((resolve, reject) => {
+    database.all(sql, params, (error, linhas) => (error ? reject(error) : resolve(linhas)));
+  });
+}
+
+function consultarUm(sql, params = []) {
+  return new Promise((resolve, reject) => {
+    database.get(sql, params, (error, linha) => (error ? reject(error) : resolve(linha)));
   });
 }
 
@@ -55,6 +69,85 @@ async function migrarClientesParaLocal() {
     }
   } catch (error) {
     console.error('Não foi possível atualizar a tabela de clientes:', error.message);
+  }
+}
+
+// Antes, cinco partes eram fixas no código (caixa de comando, parte mecânica,
+// painel elétrico, caixa do MCC e sensor), cada uma com colunas próprias.
+// Agora TODAS as partes ficam na tabela partes_personalizadas e podem ser
+// editadas ou excluídas. Esta migração roda uma única vez: cria as partes
+// padrão que já estavam em uso e copia código e foto de cada equipamento para
+// equipamento_partes. As colunas antigas continuam no banco como cópia de
+// segurança, mas o sistema não as usa mais. Em uma instalação nova (sem
+// dados) nenhuma parte é criada: o usuário cadastra as suas.
+const PARTES_PADRAO = [
+  { nome: 'Caixa de comando', flag: 'tem_caixa_comando', codigo: 'caixa_comando', foto: 'foto_caixa_url' },
+  { nome: 'Parte mecânica', flag: 'tem_parte_mecanica', codigo: 'parte_mecanica', foto: 'foto_mecanica_url' },
+  { nome: 'Painel elétrico', flag: 'tem_painel_eletrico', codigo: 'painel_eletrico', foto: 'foto_painel_url' },
+  { nome: 'Caixa do MCC', flag: 'tem_caixa_sensor', codigo: 'caixa_sensor', foto: 'foto_caixa_sensor_url' },
+  { nome: 'Sensor', flag: 'tem_sensor', codigo: 'sensor', foto: 'foto_sensor_url' }
+];
+
+async function unificarPartes() {
+  try {
+    await executar('CREATE TABLE IF NOT EXISTS configuracoes (chave TEXT PRIMARY KEY, valor TEXT)');
+    const colunasPartes = await listarColunas('partes_personalizadas');
+    if (!colunasPartes.some((coluna) => coluna.name === 'ordem')) {
+      await executar('ALTER TABLE partes_personalizadas ADD COLUMN ordem INTEGER NOT NULL DEFAULT 0');
+    }
+    if (await consultarUm("SELECT valor FROM configuracoes WHERE chave = 'partes_unificadas'")) return;
+
+    const colunasEquipamento = (await listarColunas('equipamentos_cadastrados')).map((coluna) => coluna.name);
+    const colunasModelo = (await listarColunas('modelos_equipamentos')).map((coluna) => coluna.name);
+    const dados = await consultarUm(
+      'SELECT (SELECT COUNT(*) FROM modelos_equipamentos) AS modelos, (SELECT COUNT(*) FROM equipamentos_cadastrados) AS equipamentos'
+    );
+    if (dados.modelos || dados.equipamentos) {
+      const backup = path.join(dataDirectory, 'lacretrack.antes-das-partes.bak');
+      if (!fs.existsSync(backup)) {
+        try {
+          fs.copyFileSync(path.join(dataDirectory, 'lacretrack.db'), backup);
+        } catch (error) {
+          console.error('Não foi possível criar o backup do banco:', error.message);
+        }
+      }
+    }
+
+    await executar('BEGIN');
+    try {
+      for (const [indice, parte] of PARTES_PADRAO.entries()) {
+        const modelos = colunasModelo.includes(parte.flag)
+          ? await consultar(`SELECT id FROM modelos_equipamentos WHERE ${parte.flag} = 1`)
+          : [];
+        const codigo = colunasEquipamento.includes(parte.codigo) ? parte.codigo : 'NULL';
+        const foto = colunasEquipamento.includes(parte.foto) ? parte.foto : 'NULL';
+        const equipamentos = await consultar(
+          `SELECT id, ${codigo} AS codigo, ${foto} AS foto FROM equipamentos_cadastrados
+           WHERE (${codigo} IS NOT NULL AND TRIM(${codigo}) != '') OR ${foto} IS NOT NULL`
+        );
+        if (!modelos.length && !equipamentos.length) continue;
+
+        // Fica antes das partes criadas pelo usuário (ordem negativa).
+        await executar('INSERT OR IGNORE INTO partes_personalizadas (nome, ordem) VALUES (?, ?)', [parte.nome, indice - PARTES_PADRAO.length]);
+        const linha = await consultarUm('SELECT id FROM partes_personalizadas WHERE nome = ? COLLATE NOCASE', [parte.nome]);
+        for (const modelo of modelos) {
+          await executar('INSERT OR IGNORE INTO modelo_partes (modelo_id, parte_id) VALUES (?, ?)', [modelo.id, linha.id]);
+        }
+        for (const equipamento of equipamentos) {
+          await executar(
+            'INSERT OR IGNORE INTO equipamento_partes (equipamento_id, parte_id, codigo, foto_url) VALUES (?, ?, ?, ?)',
+            [equipamento.id, linha.id, String(equipamento.codigo || '').trim(), equipamento.foto || null]
+          );
+        }
+      }
+      await executar("INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES ('partes_unificadas', ?)", [new Date().toISOString()]);
+      await executar('COMMIT');
+    } catch (error) {
+      await executar('ROLLBACK').catch(() => {});
+      throw error;
+    }
+  } catch (error) {
+    console.error('Não foi possível migrar as partes padrão:', error.message);
   }
 }
 
@@ -213,6 +306,7 @@ database.serialize(() => {
     CREATE TABLE IF NOT EXISTS partes_personalizadas (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      ordem INTEGER NOT NULL DEFAULT 0,
       criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
@@ -233,7 +327,7 @@ database.serialize(() => {
     )
   `);
 
-  migrarClientesParaLocal();
+  migrarClientesParaLocal().then(unificarPartes);
 });
 
 module.exports = database;

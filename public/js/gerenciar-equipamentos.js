@@ -35,7 +35,7 @@ function escaparHtml(texto) {
 function equipamentosFiltrados() {
   const termo = buscaInput.value.trim().toLowerCase();
   return equipamentos.filter((equipamento) => {
-    const texto = `${equipamento.modelo} ${equipamento.caixaComando || ''} ${equipamento.parteMecanica || ''} ${equipamento.clienteNome || ''} ${equipamento.clienteLocal || ''} ${equipamento.conjuntoCodigo || ''} ${(equipamento.partes || []).map((parte) => `${parte.nome} ${parte.codigo}`).join(' ')}`.toLowerCase();
+    const texto = `${equipamento.modelo} ${equipamento.clienteNome || ''} ${equipamento.clienteLocal || ''} ${equipamento.conjuntoCodigo || ''} ${(equipamento.partes || []).map((parte) => `${parte.nome} ${parte.codigo}`).join(' ')}`.toLowerCase();
     return texto.includes(termo)
       && (!clienteFiltro.value || String(equipamento.clienteId) === clienteFiltro.value)
       && (!conjuntoFiltro.value || String(equipamento.conjuntoId) === conjuntoFiltro.value);
@@ -65,6 +65,11 @@ function carregarFiltros() {
   renderizarArvore();
 }
 
+// Árvore de clientes: cliente → conjuntos (ETEN). Clicar filtra a lista; o item
+// selecionado fica destacado e o contador mostra quantos equipamentos há em cada nível.
+const clientesAbertos = new Set();
+let itensArvore = [];
+
 function renderizarArvore() {
   const grupos = new Map();
   equipamentos.forEach((equipamento) => {
@@ -74,48 +79,99 @@ function renderizarArvore() {
         nome: equipamento.clienteNome,
         codigo: equipamento.clienteCodigo,
         local: equipamento.clienteLocal,
+        total: 0,
         conjuntos: new Map()
       });
     }
+    const cliente = grupos.get(equipamento.clienteId);
+    cliente.total += 1;
     if (equipamento.conjuntoId) {
-      grupos.get(equipamento.clienteId).conjuntos.set(equipamento.conjuntoId, {
-        nome: equipamento.conjuntoNome,
-        codigo: equipamento.conjuntoCodigo
-      });
+      if (!cliente.conjuntos.has(equipamento.conjuntoId)) {
+        cliente.conjuntos.set(equipamento.conjuntoId, { nome: equipamento.conjuntoNome, codigo: equipamento.conjuntoCodigo, total: 0 });
+      }
+      cliente.conjuntos.get(equipamento.conjuntoId).total += 1;
     }
   });
   clientesArvore.innerHTML = '';
+  itensArvore = [];
+  if (!grupos.size) {
+    clientesArvore.innerHTML = '<p class="tree-empty">Nenhum cliente com equipamentos.</p>';
+    return;
+  }
+  const criarContador = (total) => {
+    const contador = document.createElement('span');
+    contador.className = 'tree-count';
+    contador.textContent = total;
+    return contador;
+  };
   [...grupos.entries()].sort((a, b) => a[1].nome.localeCompare(b[1].nome)).forEach(([clienteId, cliente]) => {
     const grupo = document.createElement('div');
     grupo.className = 'client-tree-group';
     const botao = document.createElement('button');
     botao.type = 'button';
     botao.className = 'client-tree-client';
-    botao.innerHTML = `<span>▸ ${cliente.nome}</span><small>${cliente.codigo}${cliente.local ? ` · ${cliente.local}` : ''}</small>`;
-    const conjuntos = document.createElement('div');
-    conjuntos.className = 'client-tree-children hidden';
+    const seta = document.createElement('span');
+    seta.className = 'tree-chevron';
+    seta.setAttribute('aria-hidden', 'true');
+    const rotulo = document.createElement('span');
+    rotulo.className = 'tree-label';
+    const nome = document.createElement('strong');
+    nome.textContent = cliente.nome;
+    const detalhe = document.createElement('small');
+    detalhe.textContent = `${cliente.codigo}${cliente.local ? ` · ${cliente.local}` : ''}`;
+    rotulo.append(nome, detalhe);
+    botao.append(seta, rotulo, criarContador(cliente.total));
+    const filhos = document.createElement('div');
+    filhos.className = 'client-tree-children';
+    const item = { clienteId: String(clienteId), botao, filhos, seta, conjuntos: [] };
     botao.onclick = () => {
-      conjuntos.classList.toggle('hidden');
-      botao.querySelector('span').textContent = `${conjuntos.classList.contains('hidden') ? '▸' : '▾'} ${cliente.nome}`;
-      clienteFiltro.value = String(clienteId);
+      if (clientesAbertos.has(item.clienteId)) clientesAbertos.delete(item.clienteId);
+      else clientesAbertos.add(item.clienteId);
+      clienteFiltro.value = item.clienteId;
       carregarFiltroConjuntos();
       renderizar();
     };
     [...cliente.conjuntos.entries()].sort((a, b) => a[1].codigo.localeCompare(b[1].codigo)).forEach(([conjuntoId, conjunto]) => {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'client-tree-conjunto';
-      item.textContent = `${conjunto.codigo}${conjunto.nome ? ` · ${conjunto.nome}` : ''}`;
-      item.onclick = () => {
-        clienteFiltro.value = String(clienteId);
+      const botaoConjunto = document.createElement('button');
+      botaoConjunto.type = 'button';
+      botaoConjunto.className = 'client-tree-conjunto';
+      const texto = document.createElement('span');
+      texto.className = 'tree-label';
+      texto.textContent = `${conjunto.codigo}${conjunto.nome ? ` · ${conjunto.nome}` : ''}`;
+      botaoConjunto.append(texto, criarContador(conjunto.total));
+      botaoConjunto.onclick = () => {
+        clientesAbertos.add(item.clienteId);
+        clienteFiltro.value = item.clienteId;
         carregarFiltroConjuntos();
         conjuntoFiltro.value = String(conjuntoId);
         renderizar();
       };
-      conjuntos.appendChild(item);
+      filhos.appendChild(botaoConjunto);
+      item.conjuntos.push({ conjuntoId: String(conjuntoId), botao: botaoConjunto });
     });
-    grupo.append(botao, conjuntos);
+    // Sem conjuntos com equipamento, não há o que expandir.
+    if (!item.conjuntos.length) seta.classList.add('is-empty');
+    grupo.append(botao, filhos);
     clientesArvore.appendChild(grupo);
+    itensArvore.push(item);
+  });
+  atualizarArvoreAtiva();
+}
+
+function atualizarArvoreAtiva() {
+  const clienteAtivo = clienteFiltro.value;
+  const conjuntoAtivo = conjuntoFiltro.value;
+  limparArvore.classList.toggle('is-active', !clienteAtivo && !conjuntoAtivo);
+  itensArvore.forEach((item) => {
+    const aberto = clientesAbertos.has(item.clienteId) && item.conjuntos.length > 0;
+    item.filhos.classList.toggle('hidden', !aberto);
+    item.seta.textContent = item.conjuntos.length ? (aberto ? '▾' : '▸') : '•';
+    item.botao.setAttribute('aria-expanded', String(aberto));
+    item.botao.classList.toggle('is-active', item.clienteId === clienteAtivo && !conjuntoAtivo);
+    item.botao.classList.toggle('is-parent', item.clienteId === clienteAtivo && Boolean(conjuntoAtivo));
+    item.conjuntos.forEach(({ conjuntoId, botao }) => {
+      botao.classList.toggle('is-active', item.clienteId === clienteAtivo && conjuntoId === conjuntoAtivo);
+    });
   });
 }
 
@@ -137,6 +193,7 @@ function carregarFiltroConjuntos() {
 function renderizar() {
   const filtrados = equipamentosFiltrados();
   status.textContent = `${filtrados.length} de ${equipamentos.length} equipamento(s)`;
+  atualizarArvoreAtiva();
   lista.innerHTML = '';
   if (!filtrados.length) {
     lista.innerHTML = '<div class="empty-state">Nenhum equipamento encontrado.</div>';
@@ -159,46 +216,30 @@ function renderizar() {
     };
     const info = document.createElement('div');
     info.className = 'equipment-info';
-    const codigos = [
-      equipamento.caixaComando ? `Caixa: ${equipamento.caixaComando}` : '',
-      equipamento.parteMecanica ? `Mecânica: ${equipamento.parteMecanica}` : ''
-      ,equipamento.painelEletrico ? `Painel: ${equipamento.painelEletrico}` : ''
-      ,equipamento.caixaSensor ? `Caixa MCC: ${equipamento.caixaSensor}` : ''
-      ,equipamento.sensor ? `Sensor: ${equipamento.sensor}` : ''
-      ,...(equipamento.partes || []).map((parte) => `${parte.nome}: ${parte.codigo}`)
-    ].filter(Boolean).join(' · ');
+    const codigos = (equipamento.partes || []).filter((parte) => parte.codigo).map((parte) => `${parte.nome}: ${parte.codigo}`).join(' · ');
     const cliente = equipamento.clienteNome
       ? `Cliente: ${equipamento.clienteNome} (${equipamento.clienteCodigo})${equipamento.clienteLocal ? ` · ${equipamento.clienteLocal}` : ''}`
       : 'Sem cliente';
     const conjunto = equipamento.conjuntoCodigo
       ? `Conjunto: ${equipamento.conjuntoNome ? `${equipamento.conjuntoNome} ` : ''}(${equipamento.conjuntoCodigo})`
       : 'Sem conjunto';
-    info.innerHTML = `<strong>${equipamento.modelo}</strong><span>${cliente}</span><span>${conjunto}</span><span>${escaparHtml(codigos) || 'Sem códigos de partes'}</span>`;
+    info.innerHTML = `<strong>${escaparHtml(equipamento.modelo)}</strong><span>${escaparHtml(cliente)}</span><span>${escaparHtml(conjunto)}</span><span>${escaparHtml(codigos) || 'Sem códigos de partes'}</span>`;
     const midia = document.createElement('div');
     midia.className = 'item-media equipment-media';
-    const midias = [];
-    [
-      ['fotoCaixaUrl', 'Foto caixa'],
-      ['fotoMecanicaUrl', 'Foto mecânica'],
-      ['fotoPainelUrl', 'Foto painel'],
-      ['fotoCaixaSensorUrl', 'Foto caixa MCC'],
-      ['fotoSensorUrl', 'Foto sensor'],
-      ['videoUrl', 'Vídeo']
-    ].forEach(([campo, nome]) => {
-      if (!equipamento[campo]) return;
-      midias.push({ url: equipamento[campo], nome });
+    const midias = [
+      ...(equipamento.partes || []).filter((parte) => parte.fotoUrl).map((parte) => ({ url: parte.fotoUrl, nome: `Foto ${parte.nome}` })),
+      ...(equipamento.videoUrl ? [{ url: equipamento.videoUrl, nome: 'Vídeo' }] : [])
+    ];
+    midias.forEach(({ url, nome }) => {
       const link = document.createElement('a');
-      link.href = equipamento[campo];
+      link.href = url;
       link.textContent = nome;
       link.className = 'media-button';
       link.onclick = (event) => {
         event.preventDefault();
-        abrirMediaModal(equipamento[campo], nome);
+        abrirMediaModal(url, nome);
       };
       midia.appendChild(link);
-    });
-    (equipamento.partes || []).forEach((parte) => {
-      if (parte.fotoUrl) midias.push({ url: parte.fotoUrl, nome: `Foto ${parte.nome}` });
     });
     const acoes = document.createElement('div');
     acoes.className = 'item-actions equipment-actions';
@@ -310,6 +351,7 @@ async function excluir(equipamento) {
 
 buscaInput.oninput = renderizar;
 clienteFiltro.onchange = () => {
+  if (clienteFiltro.value) clientesAbertos.add(clienteFiltro.value);
   conjuntoFiltro.value = '';
   carregarFiltroConjuntos();
   renderizar();
