@@ -10,6 +10,16 @@ const caixaSensorField = document.querySelector('#caixa-sensor-field');
 const sensorField = document.querySelector('#sensor-field');
 const mensagem = document.querySelector('#mensagem');
 const partesSection = document.querySelector('#partes-section');
+const partesIncluidas = document.querySelector('#partes-incluidas');
+const checksFixos = [...document.querySelectorAll('[data-parte]')];
+const checksPersonalizados = document.querySelector('#partes-incluidas-personalizadas');
+const camposPersonalizados = document.querySelector('#partes-personalizadas-campos');
+const fotosPersonalizadas = document.querySelector('#partes-personalizadas-fotos');
+// Partes criadas pelo usuário que pertencem ao modelo escolhido (campos criados na tela).
+let personalizadasNaTela = [];
+let modeloPersonalizadoId = '';
+// Checkboxes de todas as partes: as padrão (fixas) e as personalizadas do modelo atual.
+const todosChecks = () => [...checksFixos, ...personalizadasNaTela.map((item) => item.check)];
 const mediaPreview = document.querySelector('#media-preview');
 const fotoCaixaBox = document.querySelector('#foto-caixa-box');
 const fotoMecanicaBox = document.querySelector('#foto-mecanica-box');
@@ -65,6 +75,7 @@ async function carregarModelos() {
     option.dataset.painel = modelo.temPainelEletrico ? '1' : '0';
     option.dataset.caixaSensor = modelo.temCaixaSensor ? '1' : '0';
     option.dataset.sensor = modelo.temSensor ? '1' : '0';
+    option.dataset.personalizadas = JSON.stringify(modelo.partesPersonalizadas || []);
     modeloSelect.appendChild(option);
   });
 }
@@ -74,7 +85,7 @@ async function carregarClientes() {
   clientes.forEach((cliente) => {
     const option = document.createElement('option');
     option.value = cliente.id;
-    option.textContent = `${cliente.nome} (${cliente.codigo})`;
+    option.textContent = `${cliente.nome} (${cliente.codigo})${cliente.local ? ` · ${cliente.local}` : ''}`;
     clienteSelect.appendChild(option);
   });
 }
@@ -101,12 +112,30 @@ async function carregarEdicao() {
   clienteSelect.value = equipamento.clienteId || '';
   await carregarConjuntos(equipamento.clienteId, equipamento.conjuntoId);
   modeloSelect.value = equipamento.modeloId;
+  renderizarPartesPersonalizadas();
   form.caixaComando.value = equipamento.caixaComando || '';
   form.parteMecanica.value = equipamento.parteMecanica || '';
   form.painelEletrico.value = equipamento.painelEletrico || '';
   form.caixaSensor.value = equipamento.caixaSensor || '';
   form.sensor.value = equipamento.sensor || '';
   form.observacoes.value = equipamento.observacoes || '';
+  // Partes com código cadastrado ficam marcadas; as demais não fazem parte deste equipamento.
+  const codigosSalvos = {
+    caixa: equipamento.caixaComando,
+    mecanica: equipamento.parteMecanica,
+    painel: equipamento.painelEletrico,
+    caixaSensor: equipamento.caixaSensor,
+    sensor: equipamento.sensor
+  };
+  const partesSalvas = new Map((equipamento.partes || []).map((parte) => [`p${parte.parteId}`, parte]));
+  const algumCodigo = Object.values(codigosSalvos).some(Boolean) || partesSalvas.size > 0;
+  checksFixos.forEach((check) => { check.checked = !algumCodigo || Boolean(codigosSalvos[check.dataset.parte]); });
+  personalizadasNaTela.forEach(({ parte, check, entrada }) => {
+    const salva = partesSalvas.get(`p${parte.id}`);
+    check.checked = !algumCodigo || Boolean(salva);
+    entrada.value = salva?.codigo || '';
+    if (salva?.fotoUrl) midiasExistentes[`fotoParte_${parte.id}`] = salva.fotoUrl;
+  });
   Object.assign(midiasExistentes, {
     fotoCaixa: equipamento.fotoCaixaUrl,
     fotoMecanica: equipamento.fotoMecanicaUrl,
@@ -121,21 +150,128 @@ async function carregarEdicao() {
   cancelButton.classList.remove('hidden');
 }
 
-function atualizarCampos() {
+// Uma parte vale para este equipamento quando o modelo a possui e ela está marcada.
+// As partes personalizadas só existem na tela quando pertencem ao modelo escolhido.
+function parteAtiva(parte) {
+  const check = todosChecks().find((item) => item.dataset.parte === parte);
+  if (!check) return false;
+  if (check.dataset.personalizada === '1') return check.checked;
+  return modeloSelect.selectedOptions[0]?.dataset[parte] === '1' && check.checked;
+}
+
+function parteDisponivel(check) {
+  return check.dataset.personalizada === '1' || modeloSelect.selectedOptions[0]?.dataset[check.dataset.parte] === '1';
+}
+
+function aoAlterarParte(check) {
+  // Parte desmarcada: descarta a foto escolhida para ela.
+  if (!check.checked) document.querySelector(`#${check.dataset.foto}`).value = '';
+  atualizarCampos();
+  mostrarPreview();
+}
+
+// Cria, para o modelo escolhido, os checkboxes, o campo de código e a caixa de foto
+// de cada parte personalizada. Só refaz quando o modelo muda (preserva o que foi digitado).
+function renderizarPartesPersonalizadas() {
   const option = modeloSelect.selectedOptions[0];
-  caixaField.classList.toggle('hidden', option?.dataset.caixa !== '1');
-  mecanicaField.classList.toggle('hidden', option?.dataset.mecanica !== '1');
-  painelField.classList.toggle('hidden', option?.dataset.painel !== '1');
-  caixaSensorField.classList.toggle('hidden', option?.dataset.caixaSensor !== '1');
-  sensorField.classList.toggle('hidden', option?.dataset.sensor !== '1');
-  const temPartes = ['caixa', 'mecanica', 'painel', 'caixaSensor', 'sensor']
-    .some((parte) => option?.dataset[parte] === '1');
-  partesSection.classList.toggle('hidden', !temPartes);
-  fotoCaixaBox.classList.toggle('hidden', option?.dataset.caixa !== '1');
-  fotoMecanicaBox.classList.toggle('hidden', option?.dataset.mecanica !== '1');
-  fotoPainelBox.classList.toggle('hidden', option?.dataset.painel !== '1');
-  fotoCaixaSensorBox.classList.toggle('hidden', option?.dataset.caixaSensor !== '1');
-  fotoSensorBox.classList.toggle('hidden', option?.dataset.sensor !== '1');
+  const modeloId = option?.value || '';
+  if (modeloId === modeloPersonalizadoId) return;
+  modeloPersonalizadoId = modeloId;
+  checksPersonalizados.replaceChildren();
+  camposPersonalizados.replaceChildren();
+  fotosPersonalizadas.replaceChildren();
+  personalizadasNaTela = [];
+  let partes = [];
+  try {
+    partes = JSON.parse(option?.dataset.personalizadas || '[]');
+  } catch {
+    partes = [];
+  }
+  partes.forEach((parte) => {
+    const inputFotoId = `foto-parte-${parte.id}-input`;
+
+    const rotuloCheck = document.createElement('label');
+    rotuloCheck.className = 'check';
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = true;
+    check.dataset.parte = `p${parte.id}`;
+    check.dataset.chave = `parte_${parte.id}`;
+    check.dataset.foto = inputFotoId;
+    check.dataset.personalizada = '1';
+    check.onchange = () => aoAlterarParte(check);
+    rotuloCheck.append(check, ` ${parte.nome}`);
+    checksPersonalizados.appendChild(rotuloCheck);
+
+    const campo = document.createElement('label');
+    campo.className = 'conditional';
+    campo.append(`Código de ${parte.nome}`);
+    const entrada = document.createElement('input');
+    entrada.name = `parteCodigo_${parte.id}`;
+    entrada.setAttribute('inputmode', 'numeric');
+    entrada.setAttribute('pattern', '[0-9]{6}');
+    entrada.setAttribute('maxlength', '6');
+    entrada.placeholder = 'Ex.: 123456';
+    const dica = document.createElement('small');
+    dica.textContent = 'Use exatamente 6 números.';
+    campo.append(entrada, dica);
+    camposPersonalizados.appendChild(campo);
+
+    const caixa = document.createElement('div');
+    caixa.className = 'upload-box';
+    const icone = document.createElement('span');
+    icone.className = 'upload-icon';
+    icone.textContent = '▣';
+    const titulo = document.createElement('strong');
+    titulo.textContent = `Foto de ${parte.nome}`;
+    const limite = document.createElement('small');
+    limite.textContent = 'JPG, PNG ou WEBP · até 50 MB';
+    const seletor = document.createElement('label');
+    seletor.className = 'file-picker';
+    seletor.htmlFor = inputFotoId;
+    seletor.append('Escolher arquivo');
+    const arquivo = document.createElement('input');
+    arquivo.type = 'file';
+    arquivo.id = inputFotoId;
+    arquivo.name = `fotoParte_${parte.id}`;
+    arquivo.accept = 'image/*';
+    arquivo.onchange = mostrarPreview;
+    seletor.appendChild(arquivo);
+    const camera = document.createElement('button');
+    camera.type = 'button';
+    camera.className = 'secondary camera-button';
+    camera.textContent = 'Usar câmera';
+    camera.onclick = () => abrirCamera('photo', inputFotoId);
+    caixa.append(icone, titulo, limite, seletor, camera);
+    fotosPersonalizadas.appendChild(caixa);
+
+    personalizadasNaTela.push({ parte, check, campo, entrada, caixa });
+  });
+}
+
+function atualizarCampos() {
+  renderizarPartesPersonalizadas();
+  caixaField.classList.toggle('hidden', !parteAtiva('caixa'));
+  mecanicaField.classList.toggle('hidden', !parteAtiva('mecanica'));
+  painelField.classList.toggle('hidden', !parteAtiva('painel'));
+  caixaSensorField.classList.toggle('hidden', !parteAtiva('caixaSensor'));
+  sensorField.classList.toggle('hidden', !parteAtiva('sensor'));
+  const disponiveis = todosChecks().filter(parteDisponivel);
+  partesSection.classList.toggle('hidden', disponiveis.length === 0);
+  // A escolha só aparece quando o modelo tem mais de uma parte.
+  partesIncluidas.classList.toggle('hidden', disponiveis.length < 2);
+  todosChecks().forEach((check) => {
+    check.closest('label').classList.toggle('hidden', !parteDisponivel(check));
+  });
+  personalizadasNaTela.forEach(({ parte, campo, caixa }) => {
+    campo.classList.toggle('hidden', !parteAtiva(`p${parte.id}`));
+    caixa.classList.toggle('hidden', !parteAtiva(`p${parte.id}`));
+  });
+  fotoCaixaBox.classList.toggle('hidden', !parteAtiva('caixa'));
+  fotoMecanicaBox.classList.toggle('hidden', !parteAtiva('mecanica'));
+  fotoPainelBox.classList.toggle('hidden', !parteAtiva('painel'));
+  fotoCaixaSensorBox.classList.toggle('hidden', !parteAtiva('caixaSensor'));
+  fotoSensorBox.classList.toggle('hidden', !parteAtiva('sensor'));
 }
 
 function cancelarEdicao() {
@@ -164,9 +300,15 @@ function mostrarPreview() {
     ['foto do painel', 'fotoPainel', 'foto-painel-input', false],
     ['foto da caixa do MCC', 'fotoCaixaSensor', 'foto-caixa-sensor-input', false],
     ['foto do sensor', 'fotoSensor', 'foto-sensor-input', false],
-    ['vídeo do conjunto completo', 'video', 'video-input', true]
+    ['vídeo do teste do equipamento', 'video', 'video-input', true]
   ];
+  const parteDaFoto = { fotoCaixa: 'caixa', fotoMecanica: 'mecanica', fotoPainel: 'painel', fotoCaixaSensor: 'caixaSensor', fotoSensor: 'sensor' };
+  personalizadasNaTela.forEach(({ parte }) => {
+    midias.splice(midias.length - 1, 0, [`foto de ${parte.nome}`, `fotoParte_${parte.id}`, `foto-parte-${parte.id}-input`, false]);
+    parteDaFoto[`fotoParte_${parte.id}`] = `p${parte.id}`;
+  });
   midias.forEach(([tipo, chave, id, eVideo]) => {
+    if (parteDaFoto[chave] && !parteAtiva(parteDaFoto[chave])) return;
     const arquivo = document.querySelector(`#${id}`).files[0];
     const url = arquivo ? URL.createObjectURL(arquivo) : midiasExistentes[chave];
     if (!url) return;
@@ -199,10 +341,12 @@ function mostrarPreview() {
     acoes.className = 'media-preview-actions';
     const abrir = document.createElement('a');
     abrir.href = url;
-    abrir.target = '_blank';
-    abrir.rel = 'noreferrer';
     abrir.className = 'secondary media-action';
     abrir.textContent = 'Abrir';
+    abrir.onclick = (event) => {
+      event.preventDefault();
+      abrirMediaModal(url, chave);
+    };
     const baixar = document.createElement('a');
     baixar.href = url;
     baixar.download = arquivo?.name || `${chave}.${eVideo ? 'mp4' : 'jpg'}`;
@@ -318,13 +462,21 @@ form.onsubmit = async (event) => {
     form.reportValidity();
     return;
   }
+  const modeloAtual = modeloSelect.selectedOptions[0];
+  const disponiveis = todosChecks().filter(parteDisponivel);
+  if (disponiveis.length && !disponiveis.some((check) => check.checked)) {
+    mostrarMensagem('Selecione ao menos uma parte do equipamento.', 'error');
+    return;
+  }
   submitButton.disabled = true;
   submitButton.textContent = 'Salvando...';
   const estavaEditando = Boolean(editandoId);
   try {
+    const dados = new FormData(form);
+    dados.append('partesIncluidas', JSON.stringify(disponiveis.filter((check) => check.checked).map((check) => check.dataset.chave)));
     await requisicao(editandoId ? `/api/equipamentos/${editandoId}` : '/api/equipamentos', {
       method: editandoId ? 'PUT' : 'POST',
-      body: new FormData(form)
+      body: dados
     });
     cancelarEdicao();
     atualizarCampos();
@@ -340,7 +492,15 @@ form.onsubmit = async (event) => {
 
 cancelButton.onclick = cancelarEdicao;
 detalhesDialog.querySelector('.dialog-close').onclick = () => detalhesDialog.close();
-modeloSelect.onchange = atualizarCampos;
+modeloSelect.onchange = () => {
+  // Ao trocar de modelo, todas as partes dele voltam marcadas.
+  checksFixos.forEach((check) => { check.checked = true; });
+  atualizarCampos();
+  mostrarPreview();
+};
+checksFixos.forEach((check) => {
+  check.onchange = () => aoAlterarParte(check);
+});
 clienteSelect.onchange = () => carregarConjuntos(clienteSelect.value).catch((error) => mostrarMensagem(error.message, 'error'));
 document.querySelector('#foto-caixa-input').onchange = mostrarPreview;
 document.querySelector('#foto-mecanica-input').onchange = mostrarPreview;

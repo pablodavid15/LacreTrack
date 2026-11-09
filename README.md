@@ -62,8 +62,8 @@ sem alterar o `.env`, o banco ou os uploads:
 
 ```bash
 cd ~/LacreTrack
-chmod +x update_app
-./update_app
+chmod +x scripts/update_app
+./scripts/update_app
 ```
 
 Após executar o instalador do Raspberry, o comando também fica disponível
@@ -83,6 +83,10 @@ serviço `lacretrack`. Ele também pode ficar em uma pasta central de scripts.
 Nesse caso, informe a pasta do projeto como primeiro argumento e o nome do
 serviço como segundo argumento:
 
+Se o `package-lock.json` não mudou desde a última atualização, o script pula
+o `npm ci` para concluir mais rápido. Quando as dependências mudarem, ele
+executa a instalação novamente.
+
 ```bash
 sudo chmod +x /srv/scripts/update_app
 /srv/scripts/update_app /srv/LacreTrack lacretrack
@@ -91,6 +95,15 @@ sudo chmod +x /srv/scripts/update_app
 O segundo argumento é opcional quando o serviço se chama `lacretrack`.
 O projeto informado precisa ser um clone Git e não pode ter alterações
 rastreadas locais pendentes.
+
+Para iniciar/reiniciar o serviço e deixar o terminal acompanhando os logs:
+
+```bash
+start_lacretrack
+```
+
+O terminal permanecerá aberto mostrando as movimentações e erros. Para sair
+da visualização sem parar o serviço, use `Ctrl+C`.
 
 ## Instalar como aplicativo
 
@@ -107,17 +120,33 @@ cabeçalho das páginas.
 
 1. Cadastre um modelo genérico e marque as partes que ele possui:
    **caixa de comando**, **parte mecânica**, **painel elétrico**, **caixa do
-   sensor** e/ou **sensor**. Quando o modelo for um painel elétrico, a parte
-   chamada “caixa do sensor” é apresentada como **caixa do MCC**.
+   MCC** e/ou **sensor**. Cada parte é independente: um modelo pode ter, por
+   exemplo, só painel elétrico e sensor, sem caixa do MCC.
+   Se o equipamento tem uma parte que ainda não existe na lista, crie-a em
+   **Modelos genéricos → Nova parte** (por exemplo, “Sensor de umidade e
+   temperatura”) e marque-a nos modelos que a possuem. No cadastro, a parte
+   nova tem código de 6 dígitos e foto, como as demais. Ela pode ser renomeada,
+   retirada de um modelo ou excluída; ao excluir uma parte que já está em
+   equipamentos, o sistema pede confirmação, pois o código e a foto dela são
+   removidos desses equipamentos.
+   Na página **Clientes**, ao tocar em um cliente aparece a lista dos conjuntos
+   (ETEN) dele, com os equipamentos de cada um, e os botões **Editar** e
+   **Excluir** em cada conjunto. Excluir um conjunto que já tem equipamentos
+   exige confirmação e apaga também esses equipamentos (fotos, vídeo e mensagens
+   do Telegram).
 2. No cadastro do equipamento, selecione o modelo.
-3. O sistema exibirá somente os campos das partes marcadas no modelo.
+3. O sistema exibirá somente os campos das partes marcadas no modelo. Em
+   **Partes incluídas neste equipamento**, desmarque o que não faz parte
+   daquele equipamento (por exemplo, para vender só o sensor ou só a caixa);
+   a parte desmarcada fica sem código e sem foto. Pelo menos uma parte deve
+   permanecer marcada.
    Cada parte usa um código de exatamente 6 dígitos numéricos. O equipamento
    não possui um código geral.
 4. A página de equipamentos permite cadastrar, consultar, visualizar, editar e
    excluir os registros. Ao editar ou excluir, o envio salvo no Telegram é
    removido e a versão atualizada é sincronizada.
 5. O cadastro aceita uma foto de cada parte selecionada e um vídeo único do
-   conjunto completo (painel, sensor e caixa do MCC), todos opcionais. As
+   teste do equipamento, todos opcionais. As
    fotos e o vídeo de cada equipamento são enviados juntos no mesmo álbum do
    Telegram, identificados por parte. Durante a seleção ou edição, cada mídia
    possui o botão **Remover**; ao salvar uma edição, o arquivo removido também
@@ -133,7 +162,10 @@ são armazenados localmente em `data/uploads/`.
 ## Clientes
 
 Na página **Clientes**, é possível cadastrar, editar e excluir clientes.
-No cadastro, você informa o nome e o código do cliente, por exemplo `its_001`.
+No cadastro, você informa o nome e o código do cliente, por exemplo `its_001`,
+e, opcionalmente, o **local**. O mesmo código de cliente pode ser usado em
+locais diferentes; o que não pode se repetir é a combinação código + local.
+O local aparece nas listas, nos filtros e no envio para o Telegram.
 O cliente pode ter vários conjuntos de equipamentos, e cada conjunto também
 recebe um código informado por você, por exemplo `ETEN_001`. Cliente e conjunto
 são obrigatórios no cadastro de equipamentos. Assim, equipamentos do mesmo
@@ -160,8 +192,8 @@ database/   conexão e inicialização do SQLite
 public/     interface web
 routes/     rotas da API
 server.js   entrada do servidor
-scripts/    instalação do Raspberry Pi
-update_app  atualização segura pelo Git
+scripts/    instalação, atualização e suporte do Raspberry Pi
+scripts/update_app  atualização segura pelo Git
 ```
 
 ## Mapa do código
@@ -189,7 +221,7 @@ update_app  atualização segura pelo Git
   sempre fora do cache.
 - `scripts/install-raspberry-pi.sh`: instala Node.js, FFmpeg, dependências e
   o serviço systemd.
-- `update_app`: baixa a versão do Git, instala dependências e reinicia o
+- `scripts/update_app`: baixa a versão do Git, instala dependências e reinicia o
   serviço sem alterar `.env`, banco ou uploads.
 
 ## Scripts do package.json

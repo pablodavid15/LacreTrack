@@ -20,6 +20,8 @@ function renderizar() {
   filtrados.forEach((equipamento) => {
     const item = document.createElement('article');
     item.className = 'equipment-item';
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
     const codigos = [
       equipamento.caixaComando ? `Caixa: ${equipamento.caixaComando}` : '',
       equipamento.parteMecanica ? `Mecânica: ${equipamento.parteMecanica}` : ''
@@ -27,7 +29,7 @@ function renderizar() {
     const info = document.createElement('div');
     info.className = 'equipment-info';
     const cliente = equipamento.clienteNome
-      ? `Cliente: ${equipamento.clienteNome} (${equipamento.clienteCodigo})`
+      ? `Cliente: ${equipamento.clienteNome} (${equipamento.clienteCodigo})${equipamento.clienteLocal ? ` · ${equipamento.clienteLocal}` : ''}`
       : 'Sem cliente';
     const conjunto = equipamento.conjuntoCodigo
       ? `Conjunto: ${equipamento.conjuntoNome ? `${equipamento.conjuntoNome} ` : ''}(${equipamento.conjuntoCodigo})`
@@ -35,6 +37,7 @@ function renderizar() {
     info.innerHTML = `<strong>${equipamento.modelo}</strong><span>${cliente}</span><span>${conjunto}</span><span>${codigos || 'Sem códigos de partes'}</span>`;
     const midia = document.createElement('div');
     midia.className = 'item-media equipment-media';
+    const midias = [];
     [
       ['fotoCaixaUrl', 'Foto caixa'],
       ['fotoMecanicaUrl', 'Foto mecânica'],
@@ -44,29 +47,32 @@ function renderizar() {
       ['videoUrl', 'Vídeo']
     ].forEach(([campo, nome]) => {
       if (!equipamento[campo]) return;
+      midias.push({ url: equipamento[campo], nome });
       const link = document.createElement('a');
       link.href = equipamento[campo];
       link.textContent = nome;
-      link.target = '_blank';
-      link.rel = 'noreferrer';
+      link.className = 'media-button';
+      link.onclick = (event) => {
+        event.preventDefault();
+        abrirMediaModal(equipamento[campo], nome);
+      };
       midia.appendChild(link);
     });
-    const telegram = document.createElement('button');
-    telegram.className = 'telegram-button';
-    telegram.textContent = 'Telegram';
-    telegram.onclick = () => enviarTelegram(equipamento.id, telegram);
-    const acoes = document.createElement('div');
-    acoes.className = 'item-actions equipment-actions';
-    const editar = document.createElement('button');
-    editar.className = 'secondary';
-    editar.textContent = 'Editar';
-    editar.onclick = () => { window.location.href = `/equipamentos.html?editar=${equipamento.id}`; };
-    const excluir = document.createElement('button');
-    excluir.className = 'danger';
-    excluir.textContent = 'Excluir';
-    excluir.onclick = () => excluirEquipamento(equipamento);
-    acoes.append(editar, excluir, telegram);
-    item.append(info, midia, acoes);
+    item.append(info);
+    item.onclick = () => abrirInfoModal({
+      titulo: equipamento.modelo,
+      campos: [
+        ['Cliente', cliente],
+        ['Conjunto', conjunto],
+        ['Códigos', codigos || 'Sem códigos de partes']
+      ],
+      midias,
+      acoes: [
+        { nome: 'Editar', classe: 'secondary', aoClicar: () => { window.location.href = `/equipamentos.html?editar=${equipamento.id}`; } },
+        { nome: 'Excluir', classe: 'danger', aoClicar: () => { fecharInfoModal(); excluirEquipamento(equipamento); } },
+        { nome: 'Telegram', classe: 'telegram-button', aoClicar: (event) => enviarTelegram(equipamento.id, event.currentTarget) }
+      ]
+    });
     lista.appendChild(item);
   });
 }

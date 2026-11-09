@@ -8,7 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261103-5">
+    <link rel="stylesheet" href="/css/style.css?v=20261104-6">
   </head>
   <body>
     <div class="app-shell">
@@ -41,11 +41,22 @@
           </div>
           <div id="partes-section" class="form-section hidden">
             <span class="section-label">2. Características do equipamento</span>
+            <fieldset id="partes-incluidas" class="hidden">
+              <legend>Partes incluídas neste equipamento</legend>
+              <label class="check hidden" data-parte-label="caixa"><input type="checkbox" data-parte="caixa" data-chave="caixaComando" data-foto="foto-caixa-input" checked> Caixa de comando</label>
+              <label class="check hidden" data-parte-label="mecanica"><input type="checkbox" data-parte="mecanica" data-chave="parteMecanica" data-foto="foto-mecanica-input" checked> Parte mecânica</label>
+              <label class="check hidden" data-parte-label="painel"><input type="checkbox" data-parte="painel" data-chave="painelEletrico" data-foto="foto-painel-input" checked> Painel elétrico</label>
+              <label class="check hidden" data-parte-label="caixaSensor"><input type="checkbox" data-parte="caixaSensor" data-chave="caixaSensor" data-foto="foto-caixa-sensor-input" checked> Caixa do MCC</label>
+              <label class="check hidden" data-parte-label="sensor"><input type="checkbox" data-parte="sensor" data-chave="sensor" data-foto="foto-sensor-input" checked> Sensor</label>
+              <div id="partes-incluidas-personalizadas"></div>
+              <small>Desmarque o que não faz parte deste equipamento (por exemplo, para vender só o sensor).</small>
+            </fieldset>
             <label id="caixa-comando-field" class="conditional hidden">Código da caixa de comando<input name="caixaComando" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
             <label id="parte-mecanica-field" class="conditional hidden">Código da parte mecânica<input name="parteMecanica" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
             <label id="painel-eletrico-field" class="conditional hidden">Código do painel elétrico<input name="painelEletrico" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
             <label id="caixa-sensor-field" class="conditional hidden">Código da caixa do MCC<input name="caixaSensor" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
             <label id="sensor-field" class="conditional hidden">Código do sensor<input name="sensor" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"><small>Use exatamente 6 números.</small></label>
+            <div id="partes-personalizadas-campos" style="display: contents"></div>
           </div>
           <div class="form-section">
             <span class="section-label">3. Registro visual <span class="optional">opcional</span></span>
@@ -55,7 +66,8 @@
               <div id="foto-painel-box" class="upload-box hidden"><span class="upload-icon">▣</span><strong>Foto do painel elétrico</strong><small>JPG, PNG ou WEBP · até 50 MB</small><label class="file-picker" for="foto-painel-input">Escolher arquivo<input type="file" id="foto-painel-input" name="fotoPainel" accept="image/*"></label><button type="button" class="secondary camera-button" data-camera-mode="photo" data-camera-target="foto-painel-input">Usar câmera</button></div>
               <div id="foto-caixa-sensor-box" class="upload-box hidden"><span class="upload-icon">▣</span><strong>Foto da caixa do MCC</strong><small>JPG, PNG ou WEBP · até 50 MB</small><label class="file-picker" for="foto-caixa-sensor-input">Escolher arquivo<input type="file" id="foto-caixa-sensor-input" name="fotoCaixaSensor" accept="image/*"></label><button type="button" class="secondary camera-button" data-camera-mode="photo" data-camera-target="foto-caixa-sensor-input">Usar câmera</button></div>
               <div id="foto-sensor-box" class="upload-box hidden"><span class="upload-icon">▣</span><strong>Foto do sensor</strong><small>JPG, PNG ou WEBP · até 50 MB</small><label class="file-picker" for="foto-sensor-input">Escolher arquivo<input type="file" id="foto-sensor-input" name="fotoSensor" accept="image/*"></label><button type="button" class="secondary camera-button" data-camera-mode="photo" data-camera-target="foto-sensor-input">Usar câmera</button></div>
-              <div class="upload-box"><span class="upload-icon">▶</span><strong>Vídeo do conjunto completo</strong><small>Mostre o painel, o sensor e a caixa do MCC · MP4, MOV ou WEBM · até 50 MB</small><label class="file-picker" for="video-input">Escolher arquivo<input type="file" id="video-input" name="video" accept="video/*"></label><button type="button" class="secondary camera-button" data-camera-mode="video" data-camera-target="video-input">Gravar vídeo</button></div>
+              <div id="partes-personalizadas-fotos" style="display: contents"></div>
+              <div class="upload-box"><span class="upload-icon">▶</span><strong>Vídeo do teste do equipamento</strong><small>Grave o teste do equipamento · MP4, MOV ou WEBM · até 50 MB</small><label class="file-picker" for="video-input">Escolher arquivo<input type="file" id="video-input" name="video" accept="video/*"></label><button type="button" class="secondary camera-button" data-camera-mode="video" data-camera-target="video-input">Gravar vídeo</button></div>
             </div>
             <div id="media-preview" class="media-preview"></div>
           </div>
@@ -86,6 +98,8 @@
     </div>
     <div class="sidebar-overlay hidden"></div>
     <script src="/js/navigation.js"></script>
+    <script src="/js/media-modal.js"></script>
+    <script src="/js/info-modal.js"></script>
     <script src="/js/equipamentos.js"></script>
   </body>
 </html>

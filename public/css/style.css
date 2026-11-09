@@ -12,6 +12,7 @@
 }
 body {
   margin: 0;
+  overflow-x: hidden;
   min-height: 100vh;
   background:
     radial-gradient(circle at 8% 0%, #29356b 0, transparent 31rem),
@@ -105,7 +106,9 @@ body {
   flex: 0 0 1.15rem;
   place-items: center;
   color: var(--primary-strong);
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols", sans-serif;
   font-size: 1.05rem;
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -145,8 +148,10 @@ body {
 
 .page-content {
   box-sizing: border-box;
-  width: min(100% - 3rem, 1020px);
+  width: auto;
+  max-width: 1020px;
   margin-left: 254px;
+  margin-right: 1.5rem;
   transition: width 180ms ease;
 }
 
@@ -160,6 +165,8 @@ body.sidebar-collapsed .sidebar {
 }
 
 body.sidebar-collapsed .page-content {
+  width: auto;
+  max-width: 1020px;
   margin-left: 96px;
 }
 
@@ -650,12 +657,28 @@ button:disabled {
 
 .item-media {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.7rem;
 }
 
-.item-media a {
+.media-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #46527a;
+  border-radius: 0.45rem;
   color: var(--primary-strong);
+  background: #202945;
   font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.media-button:hover {
+  border-color: var(--primary);
+  color: #fff;
+  background: #303d6b;
 }
 
 .telegram-button {
@@ -676,6 +699,7 @@ button:disabled {
   border-radius: 0.8rem;
   color: #e8ecf7;
   background: #1d2540;
+  box-shadow: 0 1.5rem 4rem #05071299;
 }
 
 .camera-dialog {
@@ -684,6 +708,7 @@ button:disabled {
   border-radius: 0.8rem;
   color: #e8ecf7;
   background: #1d2540;
+  box-shadow: 0 1.5rem 4rem #05071299;
 }
 
 .camera-dialog::backdrop {
@@ -703,6 +728,49 @@ button:disabled {
 .details-dialog::backdrop {
   background: #050712b8;
   backdrop-filter: blur(3px);
+}
+
+.media-dialog {
+  width: min(92vw, 760px);
+  max-width: calc(100vw - 2rem);
+  box-sizing: border-box;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  color: #e8ecf7;
+  background: #1d2540;
+  box-shadow: 0 1.5rem 4rem #05071299;
+}
+
+.media-dialog::backdrop {
+  background: #050712b8;
+  backdrop-filter: blur(5px);
+}
+
+.media-dialog-title {
+  margin: 0 2.5rem 1rem 0;
+}
+
+.media-dialog-content {
+  display: grid;
+  min-height: 8rem;
+  place-items: center;
+  border-radius: 0.55rem;
+  background: #080b16;
+  overflow: hidden;
+}
+
+.media-dialog-preview {
+  display: block;
+  width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+}
+
+.media-dialog-download {
+  display: inline-block;
+  margin-top: 1rem;
+  text-decoration: none;
 }
 
 .dialog-close {
@@ -966,11 +1034,118 @@ button:disabled {
   background: #151b30;
   transition: border-color 160ms ease, background 160ms ease;
   min-width: 0;
+  cursor: pointer;
 }
 
 .equipment-item:hover {
   border-color: #6878c7;
   background: #1b2440;
+}
+
+.equipment-item:focus-visible {
+  border-color: var(--primary);
+  outline: 3px solid #7c8cff55;
+}
+
+.info-dialog {
+  width: min(92vw, 560px);
+  max-width: calc(100vw - 2rem);
+  box-sizing: border-box;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  color: #e8ecf7;
+  background: #1d2540;
+  box-shadow: 0 1.5rem 4rem #05071299;
+}
+
+.info-dialog::backdrop {
+  background: #050712b8;
+  backdrop-filter: blur(5px);
+}
+
+.info-dialog-title {
+  margin: 0 2.5rem 1rem 0;
+}
+
+.info-dialog-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.info-dialog-fields {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.info-dialog-field {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: #151b30;
+}
+
+.info-dialog-field span {
+  color: var(--muted);
+}
+
+.info-dialog-section {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.info-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.info-dialog-actions button {
+  flex: 1 1 auto;
+}
+
+.form-dialog {
+  width: min(94vw, 900px);
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  color: #e8ecf7;
+  background: #1d2540;
+  box-shadow: 0 1.5rem 4rem #05071299;
+  overflow: auto;
+}
+
+.form-dialog::backdrop {
+  background: #050712b8;
+  backdrop-filter: blur(5px);
+}
+
+.form-dialog > .card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.form-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.form-dialog-header h2 {
+  margin: 0;
+}
+
+.form-dialog-trigger {
+  margin-bottom: 1rem;
 }
 
 .equipment-item .item-actions {

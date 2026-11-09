@@ -1,10 +1,12 @@
 // Cache mínimo do PWA. APIs e uploads nunca são interceptados pelo cache.
-const CACHE_NAME = 'lacretrack-static-v5';
+const CACHE_NAME = 'lacretrack-static-v11';
 const APP_SHELL = [
   '/',
   '/index.html',
-  '/css/style.css?v=20261103-5',
+  '/css/style.css?v=20261104-6',
   '/js/navigation.js',
+  '/js/media-modal.js',
+  '/js/info-modal.js',
   '/js/home.js',
   '/manifest.webmanifest',
   '/icons/lacretrack-icon-192.png',

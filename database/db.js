@@ -8,6 +8,56 @@ fs.mkdirSync(dataDirectory, { recursive: true });
 
 const database = new sqlite3.Database(path.join(dataDirectory, 'lacretrack.db'));
 
+function executar(sql) {
+  return new Promise((resolve, reject) => {
+    database.run(sql, (error) => (error ? reject(error) : resolve()));
+  });
+}
+
+function listarColunas(tabela) {
+  return new Promise((resolve, reject) => {
+    database.all(`PRAGMA table_info(${tabela})`, (error, colunas) => (error ? reject(error) : resolve(colunas)));
+  });
+}
+
+// Bancos criados antes desta versão tinham UNIQUE apenas em clientes.codigo.
+// O SQLite não remove essa restrição com ALTER TABLE, então a tabela é
+// recriada preservando os mesmos ids (conjuntos e equipamentos continuam
+// ligados aos clientes). Roda uma única vez e dentro de uma transação.
+async function migrarClientesParaLocal() {
+  try {
+    const colunas = await listarColunas('clientes');
+    if (!colunas.length || colunas.some((coluna) => coluna.name === 'local')) return;
+
+    await executar('PRAGMA foreign_keys = OFF');
+    await executar('BEGIN');
+    try {
+      await executar(`
+        CREATE TABLE clientes_nova (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          nome TEXT NOT NULL,
+          codigo TEXT NOT NULL,
+          local TEXT NOT NULL DEFAULT '',
+          criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE (codigo, local)
+        )
+      `);
+      await executar(`
+        INSERT INTO clientes_nova (id, nome, codigo, local, criado_em)
+        SELECT id, nome, codigo, '', criado_em FROM clientes
+      `);
+      await executar('DROP TABLE clientes');
+      await executar('ALTER TABLE clientes_nova RENAME TO clientes');
+      await executar('COMMIT');
+    } catch (error) {
+      await executar('ROLLBACK').catch(() => {});
+      throw error;
+    }
+  } catch (error) {
+    console.error('Não foi possível atualizar a tabela de clientes:', error.message);
+  }
+}
+
 database.serialize(() => {
   // Tabela legada mantida para compatibilidade com instalações antigas.
   database.run(`
@@ -35,12 +85,16 @@ database.serialize(() => {
   `);
 
   // Clientes agrupam conjuntos; conjuntos agrupam os equipamentos cadastrados.
+  // O mesmo código de cliente pode se repetir em locais diferentes; o que não
+  // pode se repetir é a combinação código + local.
   database.run(`
     CREATE TABLE IF NOT EXISTS clientes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nome TEXT NOT NULL,
-      codigo TEXT NOT NULL UNIQUE,
-      criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      codigo TEXT NOT NULL,
+      local TEXT NOT NULL DEFAULT '',
+      criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (codigo, local)
     )
   `);
 
@@ -152,6 +206,34 @@ database.serialize(() => {
       }
     }
   });
+
+  // Partes personalizadas: criadas pelo usuário, ligadas a modelos e, em cada
+  // equipamento, com código e foto próprios.
+  database.run(`
+    CREATE TABLE IF NOT EXISTS partes_personalizadas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  database.run(`
+    CREATE TABLE IF NOT EXISTS modelo_partes (
+      modelo_id INTEGER NOT NULL,
+      parte_id INTEGER NOT NULL,
+      PRIMARY KEY (modelo_id, parte_id)
+    )
+  `);
+  database.run(`
+    CREATE TABLE IF NOT EXISTS equipamento_partes (
+      equipamento_id INTEGER NOT NULL,
+      parte_id INTEGER NOT NULL,
+      codigo TEXT NOT NULL,
+      foto_url TEXT,
+      PRIMARY KEY (equipamento_id, parte_id)
+    )
+  `);
+
+  migrarClientesParaLocal();
 });
 
 module.exports = database;

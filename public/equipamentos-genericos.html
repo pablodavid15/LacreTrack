@@ -8,7 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261103-5">
+    <link rel="stylesheet" href="/css/style.css?v=20261104-6">
   </head>
   <body>
     <div class="app-shell">
@@ -39,7 +39,11 @@
             <legend>Partes que o modelo possui</legend>
             <label class="check"><input name="temCaixaComando" type="checkbox"> Caixa de comando</label>
             <label class="check"><input name="temParteMecanica" type="checkbox"> Parte mecânica</label>
-            <label class="check"><input name="temPainelEletrico" type="checkbox"> Painel elétrico (inclui sensor e caixa do MCC)</label>
+            <label class="check"><input name="temPainelEletrico" type="checkbox"> Painel elétrico</label>
+            <label class="check"><input name="temCaixaSensor" type="checkbox"> Caixa do MCC</label>
+            <label class="check"><input name="temSensor" type="checkbox"> Sensor</label>
+            <div id="partes-personalizadas-opcoes"></div>
+            <small id="partes-personalizadas-vazio">Nenhuma parte personalizada criada ainda. Use “Nova parte” mais abaixo para criar.</small>
           </fieldset>
           <div class="form-actions">
             <button type="submit" id="modelo-submit">Cadastrar modelo</button>
@@ -52,10 +56,28 @@
         <p id="status">Carregando...</p>
         <div id="modelos-list" class="equipment-list"></div>
       </section>
+      <section class="card">
+        <h2 id="parte-form-title">Nova parte personalizada</h2>
+        <form id="parte-form" class="form-grid">
+          <label>Nome da parte<input name="nome" required maxlength="60" placeholder="Ex.: Sensor de umidade e temperatura"></label>
+          <small>Depois de criar, marque a parte nos modelos que a possuem. No cadastro do equipamento ela terá código e foto.</small>
+          <div class="form-actions">
+            <button type="submit" id="parte-submit">Cadastrar parte</button>
+            <button type="button" id="parte-cancel" class="secondary hidden">Cancelar edição</button>
+          </div>
+        </form>
+      </section>
+      <section class="card">
+        <h2>Partes personalizadas</h2>
+        <p id="partes-status">Carregando...</p>
+        <div id="partes-list" class="equipment-list"></div>
+      </section>
       </main>
     </div>
     <div class="sidebar-overlay hidden"></div>
     <script src="/js/navigation.js"></script>
+    <script src="/js/media-modal.js"></script>
+    <script src="/js/info-modal.js"></script>
     <script src="/js/equipamentos-genericos.js"></script>
   </body>
 </html>

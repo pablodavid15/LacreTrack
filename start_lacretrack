@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Reinicia o serviço e mantém este terminal acompanhando os logs.
+set -Eeuo pipefail
+
+SERVICE_NAME="${1:-lacretrack}"
+
+sudo systemctl restart "${SERVICE_NAME}"
+exec sudo journalctl -u "${SERVICE_NAME}" -f -n 0

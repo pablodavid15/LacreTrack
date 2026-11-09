@@ -8,7 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261103-5">
+    <link rel="stylesheet" href="/css/style.css?v=20261104-6">
   </head>
   <body>
     <div class="app-shell">
@@ -30,6 +30,7 @@
           <form id="cliente-form" class="form-grid">
             <label>Nome do cliente<input name="nome" required placeholder="Ex.: Itapissuma"></label>
             <label>Código do cliente<input name="codigo" required placeholder="Ex.: its_001"></label>
+            <label>Local <span class="optional">(opcional)</span><input name="local" placeholder="Ex.: Estação Norte"><small>O mesmo código pode ser usado em locais diferentes.</small></label>
             <div class="form-actions"><button type="submit" id="cliente-submit">Cadastrar cliente</button><button type="button" id="cliente-cancel" class="secondary hidden">Cancelar</button></div>
           </form>
         </section>
@@ -49,6 +50,9 @@
       </form>
     </dialog>
     <div class="sidebar-overlay hidden"></div>
-    <script src="/js/navigation.js"></script><script src="/js/clientes.js"></script>
+    <script src="/js/navigation.js"></script>
+    <script src="/js/media-modal.js"></script>
+    <script src="/js/info-modal.js"></script>
+    <script src="/js/clientes.js"></script>
   </body>
 </html>

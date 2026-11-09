@@ -28,10 +28,14 @@ async function requisicao(url, opcoes) {
   return dados;
 }
 
+function escaparHtml(texto) {
+  return String(texto).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function equipamentosFiltrados() {
   const termo = buscaInput.value.trim().toLowerCase();
   return equipamentos.filter((equipamento) => {
-    const texto = `${equipamento.modelo} ${equipamento.caixaComando || ''} ${equipamento.parteMecanica || ''} ${equipamento.clienteNome || ''} ${equipamento.conjuntoCodigo || ''}`.toLowerCase();
+    const texto = `${equipamento.modelo} ${equipamento.caixaComando || ''} ${equipamento.parteMecanica || ''} ${equipamento.clienteNome || ''} ${equipamento.clienteLocal || ''} ${equipamento.conjuntoCodigo || ''} ${(equipamento.partes || []).map((parte) => `${parte.nome} ${parte.codigo}`).join(' ')}`.toLowerCase();
     return texto.includes(termo)
       && (!clienteFiltro.value || String(equipamento.clienteId) === clienteFiltro.value)
       && (!conjuntoFiltro.value || String(equipamento.conjuntoId) === conjuntoFiltro.value);
@@ -55,7 +59,7 @@ function carregarFiltros() {
   });
   clienteFiltro.innerHTML = '<option value="">Todos os clientes</option>';
   [...clientes.values()].sort((a, b) => a.clienteNome.localeCompare(b.clienteNome)).forEach((equipamento) => {
-    clienteFiltro.add(new Option(`${equipamento.clienteNome} (${equipamento.clienteCodigo})`, equipamento.clienteId));
+    clienteFiltro.add(new Option(`${equipamento.clienteNome} (${equipamento.clienteCodigo})${equipamento.clienteLocal ? ` · ${equipamento.clienteLocal}` : ''}`, equipamento.clienteId));
   });
   carregarFiltroConjuntos();
   renderizarArvore();
@@ -69,6 +73,7 @@ function renderizarArvore() {
       grupos.set(equipamento.clienteId, {
         nome: equipamento.clienteNome,
         codigo: equipamento.clienteCodigo,
+        local: equipamento.clienteLocal,
         conjuntos: new Map()
       });
     }
@@ -86,7 +91,7 @@ function renderizarArvore() {
     const botao = document.createElement('button');
     botao.type = 'button';
     botao.className = 'client-tree-client';
-    botao.innerHTML = `<span>▸ ${cliente.nome}</span><small>${cliente.codigo}</small>`;
+    botao.innerHTML = `<span>▸ ${cliente.nome}</span><small>${cliente.codigo}${cliente.local ? ` · ${cliente.local}` : ''}</small>`;
     const conjuntos = document.createElement('div');
     conjuntos.className = 'client-tree-children hidden';
     botao.onclick = () => {
@@ -140,6 +145,8 @@ function renderizar() {
   filtrados.forEach((equipamento) => {
     const item = document.createElement('article');
     item.className = 'equipment-item';
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
     const selecao = document.createElement('input');
     selecao.type = 'checkbox';
     selecao.className = 'equipment-selection';
@@ -158,16 +165,18 @@ function renderizar() {
       ,equipamento.painelEletrico ? `Painel: ${equipamento.painelEletrico}` : ''
       ,equipamento.caixaSensor ? `Caixa MCC: ${equipamento.caixaSensor}` : ''
       ,equipamento.sensor ? `Sensor: ${equipamento.sensor}` : ''
+      ,...(equipamento.partes || []).map((parte) => `${parte.nome}: ${parte.codigo}`)
     ].filter(Boolean).join(' · ');
     const cliente = equipamento.clienteNome
-      ? `Cliente: ${equipamento.clienteNome} (${equipamento.clienteCodigo})`
+      ? `Cliente: ${equipamento.clienteNome} (${equipamento.clienteCodigo})${equipamento.clienteLocal ? ` · ${equipamento.clienteLocal}` : ''}`
       : 'Sem cliente';
     const conjunto = equipamento.conjuntoCodigo
       ? `Conjunto: ${equipamento.conjuntoNome ? `${equipamento.conjuntoNome} ` : ''}(${equipamento.conjuntoCodigo})`
       : 'Sem conjunto';
-    info.innerHTML = `<strong>${equipamento.modelo}</strong><span>${cliente}</span><span>${conjunto}</span><span>${codigos || 'Sem códigos de partes'}</span>`;
+    info.innerHTML = `<strong>${equipamento.modelo}</strong><span>${cliente}</span><span>${conjunto}</span><span>${escaparHtml(codigos) || 'Sem códigos de partes'}</span>`;
     const midia = document.createElement('div');
     midia.className = 'item-media equipment-media';
+    const midias = [];
     [
       ['fotoCaixaUrl', 'Foto caixa'],
       ['fotoMecanicaUrl', 'Foto mecânica'],
@@ -177,12 +186,19 @@ function renderizar() {
       ['videoUrl', 'Vídeo']
     ].forEach(([campo, nome]) => {
       if (!equipamento[campo]) return;
+      midias.push({ url: equipamento[campo], nome });
       const link = document.createElement('a');
       link.href = equipamento[campo];
       link.textContent = nome;
-      link.target = '_blank';
-      link.rel = 'noreferrer';
+      link.className = 'media-button';
+      link.onclick = (event) => {
+        event.preventDefault();
+        abrirMediaModal(equipamento[campo], nome);
+      };
       midia.appendChild(link);
+    });
+    (equipamento.partes || []).forEach((parte) => {
+      if (parte.fotoUrl) midias.push({ url: parte.fotoUrl, nome: `Foto ${parte.nome}` });
     });
     const acoes = document.createElement('div');
     acoes.className = 'item-actions equipment-actions';
@@ -191,7 +207,30 @@ function renderizar() {
       criarBotao('Excluir', 'danger', () => excluir(equipamento)),
       criarBotao('Telegram', 'telegram-button', (event) => enviarTelegram(equipamento.id, event.currentTarget))
     );
-    item.append(selecao, info, midia, acoes);
+    item.append(selecao, info);
+    item.onclick = (event) => {
+      if (event.target === selecao) return;
+      abrirInfoModal({
+        titulo: equipamento.modelo,
+        campos: [
+          ['Cliente', cliente],
+          ['Conjunto', conjunto],
+          ['Códigos', codigos || 'Sem códigos de partes']
+        ],
+        midias,
+        acoes: [
+          { nome: 'Editar', classe: 'secondary', aoClicar: () => { window.location.href = `/equipamentos.html?editar=${equipamento.id}`; } },
+          { nome: 'Excluir', classe: 'danger', aoClicar: () => { fecharInfoModal(); excluir(equipamento); } },
+          { nome: 'Telegram', classe: 'telegram-button', aoClicar: (event) => enviarTelegram(equipamento.id, event.currentTarget) }
+        ]
+      });
+    };
+    item.onkeydown = (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        item.click();
+      }
+    };
     lista.appendChild(item);
   });
   atualizarSelecao();

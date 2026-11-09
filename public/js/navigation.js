@@ -8,7 +8,7 @@ const collapseButton = document.createElement('button');
 if ('serviceWorker' in navigator) {
   // O service worker permite instalação como PWA e cache do shell da aplicação.
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/service-worker.js?v=20261103-5').catch((error) => {
+    navigator.serviceWorker.register('/service-worker.js?v=20261104-6').catch((error) => {
       console.error('Não foi possível ativar o modo aplicativo:', error);
     });
   });
@@ -22,9 +22,9 @@ sidebar.insertBefore(collapseButton, sidebar.firstElementChild);
 
 const iconesMenu = {
   '/': '⌂',
-  '/equipamentos.html': '＋',
-  '/gerenciar-equipamentos.html': '▣',
-  '/clientes.html': '♙',
+  '/equipamentos.html': '+',
+  '/gerenciar-equipamentos.html': '□',
+  '/clientes.html': '♟',
   '/equipamentos-genericos.html': '⚙'
 };
 
