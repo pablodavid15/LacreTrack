@@ -156,6 +156,10 @@ cabeçalho das páginas.
    Telegram, identificados por parte. Durante a seleção ou edição, cada mídia
    possui o botão **Remover**; ao salvar uma edição, o arquivo removido também
    é apagado de `data/uploads/` depois que o registro é atualizado.
+   O campo **Nome / identificação** é opcional: use quando o equipamento tem
+   um nome próprio (ex.: `VALVULA_AM_1A`) diferente do modelo genérico. Em
+   branco, vale o nome do modelo. A identificação aparece nas listas, na busca
+   e na mensagem do Telegram.
    Fotos e vídeo também podem ser **arrastados** para a caixa correspondente
    (ou para a área de registro visual, que distribui pelas caixas vazias) e
    **colados** com Ctrl+V: a caixa destacada em azul recebe a imagem copiada,

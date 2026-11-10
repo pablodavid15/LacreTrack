@@ -8,7 +8,7 @@ let equipamentos = [];
 function renderizar() {
   const termo = buscaInput.value.trim().toLowerCase();
   const filtrados = equipamentos.filter((equipamento) =>
-    `${equipamento.modelo} ${(equipamento.partes || []).map((parte) => `${parte.nome} ${parte.codigo}`).join(' ')}`
+    `${equipamento.nome || ''} ${equipamento.modelo} ${(equipamento.partes || []).map((parte) => `${parte.nome} ${parte.codigo}`).join(' ')}`
       .toLowerCase().includes(termo)
   );
   status.textContent = `${filtrados.length} de ${equipamentos.length} equipamento(s)`;
@@ -31,7 +31,7 @@ function renderizar() {
     const conjunto = equipamento.conjuntoCodigo
       ? `Conjunto: ${equipamento.conjuntoNome ? `${equipamento.conjuntoNome} ` : ''}(${equipamento.conjuntoCodigo})`
       : 'Sem conjunto';
-    info.innerHTML = `<strong>${equipamento.modelo}</strong><span>${cliente}</span><span>${conjunto}</span><span>${codigos || 'Sem códigos de partes'}</span>`;
+    info.innerHTML = `<strong>${equipamento.nome || equipamento.modelo}</strong>${equipamento.nome ? `<span>Modelo: ${equipamento.modelo}</span>` : ''}<span>${cliente}</span><span>${conjunto}</span><span>${codigos || 'Sem códigos de partes'}</span>`;
     const midia = document.createElement('div');
     midia.className = 'item-media equipment-media';
     const midias = [
@@ -51,7 +51,7 @@ function renderizar() {
     });
     item.append(info);
     item.onclick = () => abrirInfoModal({
-      titulo: equipamento.modelo,
+      titulo: equipamento.nome || equipamento.modelo,
       campos: [
         ['Cliente', cliente],
         ['Conjunto', conjunto],
@@ -69,7 +69,7 @@ function renderizar() {
 }
 
 async function excluirEquipamento(equipamento) {
-  if (!window.confirm(`Excluir ${equipamento.modelo}? O envio correspondente também será removido do Telegram.`)) return;
+  if (!window.confirm(`Excluir ${equipamento.nome || equipamento.modelo}? O envio correspondente também será removido do Telegram.`)) return;
   try {
     const resposta = await fetch(`/api/equipamentos/${equipamento.id}`, { method: 'DELETE' });
     const dados = resposta.status === 204 ? {} : await resposta.json();

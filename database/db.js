@@ -95,6 +95,11 @@ async function unificarPartes() {
     if (!colunasPartes.some((coluna) => coluna.name === 'ordem')) {
       await executar('ALTER TABLE partes_personalizadas ADD COLUMN ordem INTEGER NOT NULL DEFAULT 0');
     }
+    // Identificação própria do equipamento (ex.: VALVULA_AM_1A); vazia = usa o nome do modelo.
+    const colunasEquipamentos = (await listarColunas('equipamentos_cadastrados')).map((coluna) => coluna.name);
+    if (!colunasEquipamentos.includes('nome')) {
+      await executar('ALTER TABLE equipamentos_cadastrados ADD COLUMN nome TEXT');
+    }
     if (await consultarUm("SELECT valor FROM configuracoes WHERE chave = 'partes_unificadas'")) return;
 
     const colunasEquipamento = (await listarColunas('equipamentos_cadastrados')).map((coluna) => coluna.name);

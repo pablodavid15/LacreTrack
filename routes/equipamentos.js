@@ -206,6 +206,7 @@ async function enviarParaChatTelegram(equipamento, chatId, videoTelegram) {
     equipamento.clienteCodigo ? `Cliente: ${equipamento.clienteNome} (${equipamento.clienteCodigo})` : null,
     equipamento.clienteLocal ? `Local: ${equipamento.clienteLocal}` : null,
     equipamento.conjuntoCodigo ? `ETEN: ${equipamento.conjuntoCodigo}${equipamento.conjuntoNome ? ` (${equipamento.conjuntoNome})` : ''}` : null,
+    equipamento.nome ? `Identificação: ${equipamento.nome}` : null,
     `Equipamento: ${equipamento.modelo}`,
     ...partesComCodigo.map((parte) => `${parte.nome}: ${parte.codigo}`)
   ].filter(Boolean);
@@ -340,7 +341,7 @@ async function verificarCodigosDisponiveis(codigos, equipamentoId) {
 
 // Campos e junções usados para listar e enviar equipamentos (as partes vêm de equipamento_partes).
 const CAMPOS_EQUIPAMENTO = `e.id, e.modelo_id AS modeloId, e.cliente_id AS clienteId,
-            e.conjunto_id AS conjuntoId, e.observacoes, e.video_url AS videoUrl,
+            e.conjunto_id AS conjuntoId, e.nome, e.observacoes, e.video_url AS videoUrl,
             e.telegram_message_ids AS telegramMessageIds, m.nome AS modelo,
             c.nome AS clienteNome, c.codigo AS clienteCodigo, c.local AS clienteLocal,
             g.nome AS conjuntoNome, g.codigo AS conjuntoCodigo`;
@@ -835,6 +836,7 @@ router.delete('/modelos/:id', (req, res) => {
 
 router.post('/', upload.any(), agruparArquivos, carregarPartesDoModelo, async (req, res) => {
   const { modeloId, clienteId, conjuntoId, observacoes } = req.body;
+  const nome = String(req.body.nome || '').trim().slice(0, 80);
   const falhar = (status, mensagemErro) => {
     removerUploads(req.files);
     return enviarErro(res, status, mensagemErro);
@@ -853,9 +855,9 @@ router.post('/', upload.any(), agruparArquivos, carregarPartesDoModelo, async (r
 
     const video = req.files?.video?.[0];
     const resultado = await executar(
-      `INSERT INTO equipamentos_cadastrados (modelo_id, cliente_id, conjunto_id, observacoes, video_url)
-       VALUES (?, ?, ?, ?, ?)`,
-      [modeloId, clienteId, conjuntoId, observacoes || null, video ? `/uploads/${video.filename}` : null]
+      `INSERT INTO equipamentos_cadastrados (modelo_id, cliente_id, conjunto_id, nome, observacoes, video_url)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [modeloId, clienteId, conjuntoId, nome || null, observacoes || null, video ? `/uploads/${video.filename}` : null]
     );
     try {
       await salvarPartesDoEquipamento(resultado.lastID, partes.ativas, req.body, req.files);
@@ -891,6 +893,7 @@ router.get('/:id', (req, res) => {
 
 router.put('/:id', upload.any(), agruparArquivos, carregarPartesDoModelo, async (req, res) => {
   const { modeloId, clienteId, conjuntoId, observacoes } = req.body;
+  const nome = String(req.body.nome || '').trim().slice(0, 80);
   const falhar = (status, mensagemErro) => {
     removerUploads(req.files);
     return enviarErro(res, status, mensagemErro);
@@ -925,9 +928,9 @@ router.put('/:id', upload.any(), agruparArquivos, carregarPartesDoModelo, async 
     videoUrl = video ? `/uploads/${video.filename}` : (req.body.removerVideo === '1' ? null : equipamento.videoUrl);
     await executar(
       `UPDATE equipamentos_cadastrados
-       SET modelo_id = ?, cliente_id = ?, conjunto_id = ?, observacoes = ?, video_url = ?, telegram_message_ids = NULL
+       SET modelo_id = ?, cliente_id = ?, conjunto_id = ?, nome = ?, observacoes = ?, video_url = ?, telegram_message_ids = NULL
        WHERE id = ?`,
-      [modeloId, clienteId, conjuntoId, observacoes || null, videoUrl || null, req.params.id]
+      [modeloId, clienteId, conjuntoId, nome || null, observacoes || null, videoUrl || null, req.params.id]
     );
     partesNovas = await salvarPartesDoEquipamento(
       req.params.id, partes.ativas, req.body, req.files,
@@ -956,6 +959,7 @@ router.put('/:id', upload.any(), agruparArquivos, carregarPartesDoModelo, async 
       clienteLocal: cliente.clienteLocal,
       conjuntoNome: cliente.conjuntoNome,
       conjuntoCodigo: cliente.conjuntoCodigo,
+      nome: nome || null,
       observacoes,
       videoUrl,
       partes: partesNovas

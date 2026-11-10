@@ -104,6 +104,7 @@ async function carregarEdicao() {
   await carregarConjuntos(equipamento.clienteId, equipamento.conjuntoId);
   modeloSelect.value = equipamento.modeloId;
   renderizarPartes();
+  form.nome.value = equipamento.nome || '';
   form.observacoes.value = equipamento.observacoes || '';
   // Partes com código cadastrado ficam marcadas; as demais não fazem parte deste equipamento.
   const salvas = new Map((equipamento.partes || []).map((parte) => [parte.parteId, parte]));
@@ -216,7 +217,8 @@ function renderizarPartes() {
 
 function atualizarCampos() {
   renderizarPartes();
-  partesSection.classList.toggle('hidden', partesNaTela.length === 0);
+  // A seção aparece com qualquer modelo escolhido (o nome/identificação vale mesmo sem partes).
+  partesSection.classList.toggle('hidden', !modeloSelect.value);
   // A escolha só aparece quando o modelo tem mais de uma parte.
   partesIncluidas.classList.toggle('hidden', partesNaTela.length < 2);
   partesNaTela.forEach(({ check, campo, caixa }) => {
@@ -236,7 +238,7 @@ function cancelarEdicao() {
 
 function visualizarEquipamento(equipamento) {
   const codigos = (equipamento.partes || []).map((parte) => `${parte.nome}: ${parte.codigo}`).join('<br>');
-  detalhesContent.innerHTML = `<h2>${equipamento.modelo}</h2><p>${codigos || 'Sem códigos de partes'}</p><p>${equipamento.observacoes || 'Sem observações.'}</p>`;
+  detalhesContent.innerHTML = `<h2>${equipamento.nome || equipamento.modelo}</h2><p>${codigos || 'Sem códigos de partes'}</p><p>${equipamento.observacoes || 'Sem observações.'}</p>`;
   detalhesDialog.showModal();
 }
 

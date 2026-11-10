@@ -35,7 +35,7 @@ function escaparHtml(texto) {
 function equipamentosFiltrados() {
   const termo = buscaInput.value.trim().toLowerCase();
   return equipamentos.filter((equipamento) => {
-    const texto = `${equipamento.modelo} ${equipamento.clienteNome || ''} ${equipamento.clienteLocal || ''} ${equipamento.conjuntoCodigo || ''} ${(equipamento.partes || []).map((parte) => `${parte.nome} ${parte.codigo}`).join(' ')}`.toLowerCase();
+    const texto = `${equipamento.nome || ''} ${equipamento.modelo} ${equipamento.clienteNome || ''} ${equipamento.clienteLocal || ''} ${equipamento.conjuntoCodigo || ''} ${(equipamento.partes || []).map((parte) => `${parte.nome} ${parte.codigo}`).join(' ')}`.toLowerCase();
     return texto.includes(termo)
       && (!clienteFiltro.value || String(equipamento.clienteId) === clienteFiltro.value)
       && (!conjuntoFiltro.value || String(equipamento.conjuntoId) === conjuntoFiltro.value);
@@ -208,7 +208,7 @@ function renderizar() {
     selecao.type = 'checkbox';
     selecao.className = 'equipment-selection';
     selecao.checked = selecionados.has(equipamento.id);
-    selecao.setAttribute('aria-label', `Selecionar ${equipamento.modelo}`);
+    selecao.setAttribute('aria-label', `Selecionar ${equipamento.nome || equipamento.modelo}`);
     selecao.onchange = () => {
       if (selecao.checked) selecionados.add(equipamento.id);
       else selecionados.delete(equipamento.id);
@@ -223,7 +223,7 @@ function renderizar() {
     const conjunto = equipamento.conjuntoCodigo
       ? `Conjunto: ${equipamento.conjuntoNome ? `${equipamento.conjuntoNome} ` : ''}(${equipamento.conjuntoCodigo})`
       : 'Sem conjunto';
-    info.innerHTML = `<strong>${escaparHtml(equipamento.modelo)}</strong><span>${escaparHtml(cliente)}</span><span>${escaparHtml(conjunto)}</span><span>${escaparHtml(codigos) || 'Sem códigos de partes'}</span>`;
+    info.innerHTML = `<strong>${escaparHtml(equipamento.nome || equipamento.modelo)}</strong>${equipamento.nome ? `<span>Modelo: ${escaparHtml(equipamento.modelo)}</span>` : ''}<span>${escaparHtml(cliente)}</span><span>${escaparHtml(conjunto)}</span><span>${escaparHtml(codigos) || 'Sem códigos de partes'}</span>`;
     const midia = document.createElement('div');
     midia.className = 'item-media equipment-media';
     const midias = [
@@ -252,7 +252,7 @@ function renderizar() {
     item.onclick = (event) => {
       if (event.target === selecao) return;
       abrirInfoModal({
-        titulo: equipamento.modelo,
+        titulo: equipamento.nome || equipamento.modelo,
         campos: [
           ['Cliente', cliente],
           ['Conjunto', conjunto],
@@ -339,7 +339,7 @@ async function enviarTelegram(id, botao) {
 }
 
 async function excluir(equipamento) {
-  if (!window.confirm(`Excluir ${equipamento.modelo}? O envio correspondente também será removido do Telegram.`)) return;
+  if (!window.confirm(`Excluir ${equipamento.nome || equipamento.modelo}? O envio correspondente também será removido do Telegram.`)) return;
   try {
     await requisicao(`/api/equipamentos/${equipamento.id}`, { method: 'DELETE' });
     await carregar();
