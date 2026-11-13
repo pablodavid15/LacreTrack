@@ -52,6 +52,9 @@ function registrarRequisicao(req, res, next) {
   next();
 }
 
+// O Chrome com o DevTools aberto procura este arquivo sozinho; responder 204
+// evita o aviso 404 no terminal.
+app.get('/.well-known/appspecific/com.chrome.devtools.json', (_req, res) => res.sendStatus(204));
 app.use(registrarRequisicao);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -76,7 +79,8 @@ app.get('/api/status', (_req, res) => {
       sistema: 'LacreTrack',
       status: 'online',
       banco: row ? 'conectado' : 'indisponivel',
-      versao: '0.1.0'
+      versao: '0.1.0',
+      limiteUploadMb: Math.max(1, Number.parseInt(process.env.MAX_UPLOAD_MB || '200', 10) || 200)
     });
   });
 });

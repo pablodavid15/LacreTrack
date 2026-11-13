@@ -19,7 +19,9 @@ npm run dev
 A aplicação ficará disponível em `http://localhost:3000`.
 
 O tamanho máximo de cada foto ou vídeo é configurável pela variável
-`MAX_UPLOAD_MB` no `.env` e o padrão é 200 MB. Arquivos maiores podem ser
+`MAX_UPLOAD_MB` no `.env` (por exemplo, `MAX_UPLOAD_MB=1000` para 1 GB) e o
+padrão é 200 MB; reinicie o servidor depois de mudar. A tela de cadastro
+mostra o limite em uso. Arquivos maiores podem ser
 armazenados e visualizados pelo LacreTrack, mas o envio ao Telegram depende
 do limite aceito pela API do Telegram. O sistema usa `TELEGRAM_MAX_FILE_MB=50`
 para não tentar enviar mídias acima do limite; nesse caso, as demais mídias
@@ -156,6 +158,33 @@ cabeçalho das páginas.
    Telegram, identificados por parte. Durante a seleção ou edição, cada mídia
    possui o botão **Remover**; ao salvar uma edição, o arquivo removido também
    é apagado de `data/uploads/` depois que o registro é atualizado.
+   Salvar uma edição **não** mexe no Telegram: as alterações só vão quando você
+   aperta o botão **Telegram** do equipamento (em Gerenciar equipamentos). Se ele
+   já tinha sido enviado, a mensagem antiga é apagada e a nova toma o lugar.
+   Se o grupo do Telegram virar supergrupo, o ID muda (passa a começar com
+   `-100`). O sistema percebe, usa o ID novo e mostra no terminal a linha para
+   atualizar no `.env` (`TELEGRAM_CHAT_ID=...`).
+   No registro visual, a opção **Este equipamento tem vídeo de teste** vem
+   marcada. Desmarque nos equipamentos que não precisam de vídeo: a caixa de
+   vídeo some e, ao editar, um vídeo que já existia é removido.
+   O envio ao Telegram roda em **segundo plano**: ao apertar **Telegram** (ou
+   **Enviar selecionados**) o equipamento entra numa fila e a tela fica livre;
+   o servidor envia um de cada vez e cada equipamento mostra o estado (na fila,
+   enviando, enviado, alterado depois do envio ou erro). A fila fica na memória:
+   se o servidor reiniciar no meio, o que estava pendente aparece com erro e é
+   só enviar de novo. A mensagem leva o ID do equipamento (o mesmo `#` mostrado
+   na lista) e só apaga as próprias mensagens antigas ao reenviar.
+   A página **Fila de envio** (menu lateral, com um selo mostrando quantos envios
+   estão pendentes) acompanha cada envio ao vivo, como um gerenciador de
+   downloads: fase atual (na fila, removendo mensagens antigas, comprimindo o
+   vídeo, enviando), porcentagem geral e de cada etapa, tempo decorrido e
+   restante, MB enviados e velocidade do upload. Ao terminar mostra se foi
+   enviado ou o motivo da falha, os tempos de compressão e upload e um log
+   com horário de cada passo. Dá para cancelar o que ainda está na fila,
+   reenviar e limpar o histórico (guardam-se os últimos 200 envios).
+   Cada cliente tem os seus próprios conjuntos: o código (ex.: `ETEN_001`) só
+   não pode se repetir dentro do mesmo cliente; outros clientes podem usar os
+   mesmos códigos.
    O campo **Nome / identificação** é opcional: use quando o equipamento tem
    um nome próprio (ex.: `VALVULA_AM_1A`) diferente do modelo genérico. Em
    branco, vale o nome do modelo. A identificação aparece nas listas, na busca

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LacreTrack - Fila de envio</title>
+    <meta name="theme-color" content="#101528">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
+    <link rel="stylesheet" href="/css/style.css?v=20261109-8">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="mobile-header"><a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a><button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button></header>
+      <aside class="sidebar">
+        <a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a>
+        <nav class="side-nav" aria-label="Navegação principal">
+          <a href="/">Visão geral</a>
+          <a href="/equipamentos.html">Cadastrar equipamento</a>
+          <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
+          <a class="active" href="/fila-envio.html">Fila de envio</a>
+          <a href="/clientes.html">Clientes</a>
+          <a href="/equipamentos-genericos.html">Modelos genéricos</a>
+        </nav>
+        <div class="sidebar-footer">Controle de equipamentos</div>
+      </aside>
+      <main class="container page-content">
+        <header class="hero">
+          <p class="eyebrow">Telegram</p>
+          <h1>Fila de envio</h1>
+          <p class="subtitle">Acompanhe cada envio ao vivo: compressão do vídeo, upload, porcentagem, tempo e se deu certo.</p>
+        </header>
+        <div id="mensagem" class="message" role="status"></div>
+        <section class="queue-summary" aria-label="Resumo">
+          <div class="stat-card"><span>Na fila</span><strong id="resumo-fila">0</strong></div>
+          <div class="stat-card"><span>Enviando agora</span><strong id="resumo-enviando">0</strong></div>
+          <div class="stat-card"><span>Enviados</span><strong id="resumo-concluidos">0</strong></div>
+          <div class="stat-card"><span>Com erro</span><strong id="resumo-erros">0</strong></div>
+        </section>
+        <section class="card queue-panel">
+          <div class="queue-toolbar">
+            <div class="queue-filters" role="tablist" aria-label="Filtrar envios">
+              <button type="button" class="queue-filter is-active" data-filtro="todos">Todos</button>
+              <button type="button" class="queue-filter" data-filtro="andamento">Em andamento</button>
+              <button type="button" class="queue-filter" data-filtro="concluido">Enviados</button>
+              <button type="button" class="queue-filter" data-filtro="erro">Com erro</button>
+            </div>
+            <span id="queue-live" class="queue-live" title="Atualização automática">● ao vivo</span>
+            <button type="button" id="limpar-historico" class="secondary">Limpar histórico</button>
+          </div>
+          <div id="queue-list" class="queue-list"></div>
+        </section>
+      </main>
+    </div>
+    <div class="sidebar-overlay hidden"></div>
+    <script src="/js/navigation.js"></script>
+    <script src="/js/fila-envio.js"></script>
+  </body>
+</html>

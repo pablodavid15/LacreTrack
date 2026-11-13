@@ -15,6 +15,11 @@ const clientesArvore = document.querySelector('#clientes-arvore');
 const limparArvore = document.querySelector('#limpar-arvore');
 let equipamentos = [];
 const selecionados = new Set();
+// Estado do envio ao Telegram de cada equipamento: id -> { status, erro, enviadoEm }.
+// O envio roda em segundo plano no servidor; aqui só acompanhamos a fila.
+const estadoTelegram = new Map();
+const idsDaRodada = new Set();
+let acompanhamento = null;
 
 function mostrarMensagem(texto, tipo = 'success') {
   mensagem.textContent = texto;
@@ -223,7 +228,8 @@ function renderizar() {
     const conjunto = equipamento.conjuntoCodigo
       ? `Conjunto: ${equipamento.conjuntoNome ? `${equipamento.conjuntoNome} ` : ''}(${equipamento.conjuntoCodigo})`
       : 'Sem conjunto';
-    info.innerHTML = `<strong>${escaparHtml(equipamento.nome || equipamento.modelo)}</strong>${equipamento.nome ? `<span>Modelo: ${escaparHtml(equipamento.modelo)}</span>` : ''}<span>${escaparHtml(cliente)}</span><span>${escaparHtml(conjunto)}</span><span>${escaparHtml(codigos) || 'Sem códigos de partes'}</span>`;
+    info.innerHTML = `<strong>${escaparHtml(equipamento.nome || equipamento.modelo)} <small class="equipment-id">#${equipamento.id}</small></strong>${equipamento.nome ? `<span>Modelo: ${escaparHtml(equipamento.modelo)}</span>` : ''}<span>${escaparHtml(cliente)}</span><span>${escaparHtml(conjunto)}</span><span>${escaparHtml(codigos) || 'Sem códigos de partes'}</span>`;
+    info.append(criarSelo(equipamento.id));
     const midia = document.createElement('div');
     midia.className = 'item-media equipment-media';
     const midias = [
@@ -286,22 +292,115 @@ function criarBotao(texto, classe, acao) {
   return botao;
 }
 
+function textoSelo(estado) {
+  const dataEnvio = estado.enviadoEm
+    ? new Date(estado.enviadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    : '';
+  return {
+    fila: ['⏳ Na fila do Telegram', 'queued'],
+    enviando: ['📤 Enviando ao Telegram…', 'sending'],
+    enviado: [`✅ Enviado${dataEnvio ? ` em ${dataEnvio}` : ''}`, 'sent'],
+    alterado: ['✏️ Alterado depois do envio: reenviar', 'changed'],
+    erro: [`⚠️ Falha no envio${estado.erro ? `: ${estado.erro}` : ''}`, 'failed']
+  }[estado.status] || ['', ''];
+}
+
+function pintarSelo(selo) {
+  const estado = estadoTelegram.get(Number(selo.dataset.telegramSelo));
+  const [texto, classe] = estado ? textoSelo(estado) : ['', ''];
+  selo.textContent = texto;
+  selo.title = estado?.erro || '';
+  selo.className = `telegram-badge ${classe}`.trim();
+  selo.classList.toggle('hidden', !texto);
+}
+
+function pintarSelos() {
+  document.querySelectorAll('[data-telegram-selo]').forEach(pintarSelo);
+}
+
+function criarSelo(id) {
+  const selo = document.createElement('span');
+  selo.dataset.telegramSelo = id;
+  pintarSelo(selo);
+  return selo;
+}
+
+const emAndamento = (estado) => estado && (estado.status === 'fila' || estado.status === 'enviando');
+
+async function consultarFila() {
+  try {
+    const dados = await requisicao('/api/equipamentos/telegram/status');
+    estadoTelegram.clear();
+    dados.envios.forEach((envio) => estadoTelegram.set(envio.id, envio));
+    dados.envios.filter(emAndamento).forEach((envio) => idsDaRodada.add(envio.id));
+    pintarSelos();
+    if (!dados.pendentes) {
+      pararAcompanhamento();
+      const resultado = [...idsDaRodada].map((id) => estadoTelegram.get(id)?.status);
+      const erros = resultado.filter((estado) => estado === 'erro').length;
+      const enviados = resultado.filter((estado) => estado === 'enviado').length;
+      idsDaRodada.clear();
+      if (enviados || erros) {
+        mostrarMensagem(
+          `Envio ao Telegram concluído: ${enviados} enviado(s)${erros ? `, ${erros} com erro (veja o aviso no equipamento)` : ''}.`,
+          erros ? 'error' : 'success'
+        );
+      }
+    }
+  } catch {
+    // Falha momentânea de rede: tenta de novo no próximo ciclo.
+  }
+}
+
+function pararAcompanhamento() {
+  if (acompanhamento) clearInterval(acompanhamento);
+  acompanhamento = null;
+}
+
+function acompanharFila() {
+  if (acompanhamento) return;
+  consultarFila();
+  acompanhamento = setInterval(consultarFila, 2000);
+}
+
+function marcarNaFila(ids) {
+  ids.forEach((id) => {
+    estadoTelegram.set(id, { status: 'fila' });
+    idsDaRodada.add(id);
+  });
+  pintarSelos();
+  acompanharFila();
+}
+
 async function carregar() {
   equipamentos = await requisicao('/api/equipamentos');
+  estadoTelegram.clear();
+  equipamentos.forEach((equipamento) => {
+    if (equipamento.telegramStatus) {
+      estadoTelegram.set(equipamento.id, {
+        status: equipamento.telegramStatus,
+        erro: equipamento.telegramErro,
+        enviadoEm: equipamento.telegramEnviadoEm
+      });
+    }
+  });
+  if ([...estadoTelegram.values()].some(emAndamento)) acompanharFila();
   carregarFiltros();
   renderizar();
 }
 
 async function enviarEmLote() {
   enviarSelecionados.disabled = true;
-  enviarSelecionados.textContent = 'Enviando...';
+  enviarSelecionados.textContent = 'Enviando para a fila...';
   try {
+    const ids = [...selecionados];
     const dados = await requisicao('/api/equipamentos/acoes/telegram', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: [...selecionados] })
+      body: JSON.stringify({ ids })
     });
-    mostrarMensagem(dados.mensagem, dados.resultados?.some((resultado) => !resultado.sucesso) ? 'error' : 'success');
+    mostrarMensagem(dados.mensagem);
+    if (dados.enfileirados) marcarNaFila(ids);
   } catch (error) {
     mostrarMensagem(error.message, 'error');
   } finally {
@@ -326,10 +425,11 @@ async function excluirEmLote() {
 
 async function enviarTelegram(id, botao) {
   botao.disabled = true;
-  botao.textContent = 'Enviando...';
+  botao.textContent = 'Enviando para a fila...';
   try {
     const dados = await requisicao(`/api/equipamentos/${id}/telegram`, { method: 'POST' });
     mostrarMensagem(dados.mensagem);
+    if (dados.enfileirados) marcarNaFila([id]);
   } catch (error) {
     mostrarMensagem(error.message, 'error');
   } finally {

@@ -24,6 +24,7 @@ const iconesMenu = {
   '/': '⌂',
   '/equipamentos.html': '+',
   '/gerenciar-equipamentos.html': '□',
+  '/fila-envio.html': '⇪',
   '/clientes.html': '♟',
   '/equipamentos-genericos.html': '⚙'
 };
@@ -44,6 +45,27 @@ sidebar.querySelectorAll('.side-nav a').forEach((link) => {
     link.setAttribute('title', label);
   }
 });
+
+// Selo no menu com quantos envios ao Telegram estão na fila ou enviando (todas as páginas).
+const linkFila = sidebar.querySelector('.side-nav a[href="/fila-envio.html"]');
+if (linkFila) {
+  const selo = document.createElement('span');
+  selo.className = 'nav-badge hidden';
+  selo.title = 'Envios ao Telegram em andamento';
+  linkFila.append(selo);
+  const atualizarSelo = async () => {
+    try {
+      const resposta = await fetch('/api/equipamentos/telegram/status');
+      const dados = await resposta.json();
+      selo.textContent = dados.pendentes;
+      selo.classList.toggle('hidden', !dados.pendentes);
+    } catch {
+      // Sem conexão: mantém o último valor.
+    }
+  };
+  atualizarSelo();
+  setInterval(() => { if (!document.hidden) atualizarSelo(); }, 4000);
+}
 
 function alternarSidebarRecolhida(recolhida) {
   // Guarda a preferência do menu apenas no navegador atual.

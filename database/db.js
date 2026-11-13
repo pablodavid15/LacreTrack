@@ -100,6 +100,58 @@ async function unificarPartes() {
     if (!colunasEquipamentos.includes('nome')) {
       await executar('ALTER TABLE equipamentos_cadastrados ADD COLUMN nome TEXT');
     }
+    // Estado do envio ao Telegram (a fila roda em segundo plano): fila, enviando,
+    // enviado, alterado ou erro.
+    for (const coluna of ['telegram_status', 'telegram_erro', 'telegram_enviado_em']) {
+      if (!colunasEquipamentos.includes(coluna)) {
+        await executar(`ALTER TABLE equipamentos_cadastrados ADD COLUMN ${coluna} TEXT`);
+      }
+    }
+    // Limpeza de registros soltos (sem dono). Cada tabela mantém o seu próprio id; estes
+    // registros apontavam para clientes, equipamentos ou partes que já não existem.
+    await executar(
+      `DELETE FROM conjuntos_equipamentos
+       WHERE cliente_id NOT IN (SELECT id FROM clientes)
+         AND id NOT IN (SELECT conjunto_id FROM equipamentos_cadastrados WHERE conjunto_id IS NOT NULL)`
+    );
+    await executar('DELETE FROM equipamento_partes WHERE equipamento_id NOT IN (SELECT id FROM equipamentos_cadastrados)');
+    await executar('DELETE FROM equipamento_partes WHERE parte_id NOT IN (SELECT id FROM partes_personalizadas)');
+    await executar('DELETE FROM modelo_partes WHERE modelo_id NOT IN (SELECT id FROM modelos_equipamentos)');
+    await executar('DELETE FROM modelo_partes WHERE parte_id NOT IN (SELECT id FROM partes_personalizadas)');
+    // Histórico dos envios ao Telegram (página "Fila de envio"): um registro por envio, com
+    // fases, tempos de compressão e upload, motivo do erro e log.
+    await executar(`
+      CREATE TABLE IF NOT EXISTS telegram_envios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        equipamento_id INTEGER NOT NULL,
+        titulo TEXT,
+        detalhe TEXT,
+        status TEXT NOT NULL,
+        progresso INTEGER NOT NULL DEFAULT 0,
+        erro TEXT,
+        tamanho_bytes INTEGER,
+        compressao_ms INTEGER,
+        upload_ms INTEGER,
+        total_ms INTEGER,
+        log TEXT,
+        criado_em TEXT NOT NULL,
+        iniciado_em TEXT,
+        concluido_em TEXT
+      )
+    `);
+    await executar(
+      `UPDATE telegram_envios
+       SET status = 'erro', erro = 'Interrompido porque o servidor foi reiniciado. Envie novamente.',
+           concluido_em = ?
+       WHERE status IN ('fila', 'apagando', 'comprimindo', 'enviando')`,
+      [new Date().toISOString()]
+    );
+    // A fila fica na memória: o que estava pendente quando o servidor parou precisa ser reenviado.
+    await executar(
+      `UPDATE equipamentos_cadastrados
+       SET telegram_status = 'erro', telegram_erro = 'Interrompido porque o servidor foi reiniciado. Envie novamente.'
+       WHERE telegram_status IN ('fila', 'enviando')`
+    );
     if (await consultarUm("SELECT valor FROM configuracoes WHERE chave = 'partes_unificadas'")) return;
 
     const colunasEquipamento = (await listarColunas('equipamentos_cadastrados')).map((coluna) => coluna.name);
@@ -156,6 +208,64 @@ async function unificarPartes() {
   }
 }
 
+// O código do conjunto (ex.: ETEN_001) era único no sistema inteiro. Agora cada
+// cliente tem os seus conjuntos: o código só não pode repetir dentro do mesmo
+// cliente. O SQLite não remove uma restrição existente, então a tabela é
+// recriada (mesmos ids e dados) uma única vez, com backup antes.
+async function conjuntoPorCliente() {
+  try {
+    const indices = await consultar("PRAGMA index_list('conjuntos_equipamentos')");
+    let codigoUnicoGlobal = false;
+    for (const indice of indices) {
+      if (!indice.unique) continue;
+      const colunas = await consultar(`PRAGMA index_info('${indice.name}')`);
+      if (colunas.length === 1 && colunas[0].name === 'codigo') codigoUnicoGlobal = true;
+    }
+    if (!codigoUnicoGlobal) return;
+
+    const backup = path.join(dataDirectory, 'lacretrack.antes-dos-conjuntos.bak');
+    if (!fs.existsSync(backup)) {
+      try {
+        fs.copyFileSync(path.join(dataDirectory, 'lacretrack.db'), backup);
+      } catch (error) {
+        console.error('Não foi possível criar o backup do banco:', error.message);
+      }
+    }
+    // Conjuntos órfãos de clientes antigos não podem impedir a recriação da tabela.
+    const chavesEstrangeiras = (await consultarUm('PRAGMA foreign_keys'))?.foreign_keys;
+    await executar('PRAGMA foreign_keys = OFF');
+    await executar('BEGIN');
+    try {
+      await executar('DROP TABLE IF EXISTS conjuntos_equipamentos_novo');
+      await executar(`
+        CREATE TABLE conjuntos_equipamentos_novo (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          cliente_id INTEGER NOT NULL,
+          nome TEXT,
+          codigo TEXT NOT NULL,
+          criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (cliente_id) REFERENCES clientes (id),
+          UNIQUE (cliente_id, codigo)
+        )
+      `);
+      await executar(`
+        INSERT INTO conjuntos_equipamentos_novo (id, cliente_id, nome, codigo, criado_em)
+        SELECT id, cliente_id, nome, codigo, criado_em FROM conjuntos_equipamentos
+      `);
+      await executar('DROP TABLE conjuntos_equipamentos');
+      await executar('ALTER TABLE conjuntos_equipamentos_novo RENAME TO conjuntos_equipamentos');
+      await executar('COMMIT');
+    } catch (error) {
+      await executar('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      if (chavesEstrangeiras) await executar('PRAGMA foreign_keys = ON');
+    }
+  } catch (error) {
+    console.error('Não foi possível ajustar os conjuntos por cliente:', error.message);
+  }
+}
+
 database.serialize(() => {
   // Tabela legada mantida para compatibilidade com instalações antigas.
   database.run(`
@@ -201,9 +311,10 @@ database.serialize(() => {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       cliente_id INTEGER NOT NULL,
       nome TEXT,
-      codigo TEXT NOT NULL UNIQUE,
+      codigo TEXT NOT NULL,
       criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (cliente_id) REFERENCES clientes (id)
+      FOREIGN KEY (cliente_id) REFERENCES clientes (id),
+      UNIQUE (cliente_id, codigo)
     )
   `);
 
@@ -332,7 +443,7 @@ database.serialize(() => {
     )
   `);
 
-  migrarClientesParaLocal().then(unificarPartes);
+  migrarClientesParaLocal().then(unificarPartes).then(conjuntoPorCliente);
 });
 
 module.exports = database;

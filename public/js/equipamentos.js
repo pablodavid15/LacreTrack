@@ -14,6 +14,7 @@ const fotosContainer = document.querySelector('#partes-fotos');
 const mediaSection = document.querySelector('#media-section');
 const videoBox = document.querySelector('#video-box');
 const videoInput = document.querySelector('#video-input');
+const temVideo = document.querySelector('#tem-video');
 const mediaPreview = document.querySelector('#media-preview');
 const submitButton = document.querySelector('#submit-button');
 const cancelButton = document.querySelector('#cancel-button');
@@ -30,6 +31,8 @@ let cameraChunks = [];
 let cameraTarget = null;
 let cameraMode = null;
 let editandoId = null;
+// Limite de cada arquivo (vem do servidor: MAX_UPLOAD_MB no .env).
+let limiteUploadMb = 200;
 const midiasExistentes = {};
 
 // Partes do modelo escolhido, com seus campos na tela: { parte, check, campo, entrada, caixa, input }.
@@ -38,6 +41,12 @@ let modeloRenderizadoId = '';
 // Destinos de arrastar/colar: { tipo: 'photo' | 'video', caixa, input }.
 const destinos = [];
 let destinoAtivo = null;
+
+function atualizarLimites() {
+  document.querySelectorAll('.upload-limit').forEach((texto) => {
+    texto.textContent = `${texto.dataset.formatos} · até ${limiteUploadMb} MB`;
+  });
+}
 
 function mostrarMensagem(texto, tipo = 'success') {
   mensagem.textContent = texto;
@@ -115,8 +124,9 @@ async function carregarEdicao() {
     if (salva?.fotoUrl) midiasExistentes[`fotoParte_${parte.id}`] = salva.fotoUrl;
   });
   midiasExistentes.video = equipamento.videoUrl;
+  temVideo.checked = Boolean(equipamento.videoUrl);
   atualizarCampos();
-  mostrarPreview();
+  atualizarVideo();
   submitButton.textContent = 'Salvar alterações';
   cancelButton.classList.remove('hidden');
 }
@@ -187,7 +197,9 @@ function renderizarPartes() {
     const titulo = document.createElement('strong');
     titulo.textContent = `Foto de ${parte.nome}`;
     const limite = document.createElement('small');
-    limite.textContent = 'JPG, PNG ou WEBP · até 50 MB';
+    limite.className = 'upload-limit';
+    limite.dataset.formatos = 'JPG, PNG ou WEBP';
+    limite.textContent = `JPG, PNG ou WEBP · até ${limiteUploadMb} MB`;
     const dicaSolta = document.createElement('small');
     dicaSolta.className = 'drop-hint';
     dicaSolta.textContent = 'Arraste ou cole a foto aqui';
@@ -227,10 +239,22 @@ function atualizarCampos() {
   });
 }
 
+// "Tem vídeo de teste" desmarcado: esconde a caixa de vídeo e descarta o arquivo escolhido.
+// Ao salvar, um vídeo que o equipamento já tinha é removido (ver o envio do formulário).
+function atualizarVideo() {
+  videoBox.classList.toggle('hidden', !temVideo.checked);
+  if (!temVideo.checked) {
+    videoInput.value = '';
+    videoBox.classList.remove('has-file');
+  }
+  mostrarPreview();
+}
+
 function cancelarEdicao() {
   editandoId = null;
   form.reset();
   atualizarCampos();
+  atualizarVideo();
   submitButton.textContent = 'Cadastrar equipamento';
   cancelButton.classList.add('hidden');
   Object.keys(midiasExistentes).forEach((chave) => delete midiasExistentes[chave]);
@@ -246,7 +270,7 @@ function mostrarPreview() {
   mediaPreview.innerHTML = '';
   const midias = [
     ...partesNaTela.filter(({ check }) => check.checked).map(({ parte, input }) => [`foto de ${parte.nome}`, `fotoParte_${parte.id}`, input, false]),
-    ['vídeo do teste do equipamento', 'video', videoInput, true]
+    ...(temVideo.checked ? [['vídeo do teste do equipamento', 'video', videoInput, true]] : [])
   ];
   midias.forEach(([tipo, chave, input, eVideo]) => {
     const arquivo = input.files[0];
@@ -383,11 +407,17 @@ function distribuirArquivos(arquivos, inicial) {
   const ignorados = arquivos.length - fotos.length - videos.length;
   let aplicados = 0;
   let semLugar = 0;
+  let avisoVideoDesligado = false;
 
+  const destinoVideo = destinos.find((destino) => destino.tipo === 'video');
   if (videos.length) {
-    colocarArquivo(destinos.find((destino) => destino.tipo === 'video'), videos[0]);
-    aplicados += 1;
-    semLugar += videos.length - 1;
+    if (destinoVisivel(destinoVideo)) {
+      colocarArquivo(destinoVideo, videos[0]);
+      aplicados += 1;
+      semLugar += videos.length - 1;
+    } else {
+      avisoVideoDesligado = true;
+    }
   }
 
   const caixasFoto = destinos.filter((destino) => destino.tipo === 'photo' && destinoVisivel(destino));
@@ -409,6 +439,7 @@ function distribuirArquivos(arquivos, inicial) {
   mostrarPreview();
   const avisos = [];
   if (semLugar) avisos.push(`${semLugar} arquivo(s) sem caixa livre`);
+  if (avisoVideoDesligado) avisos.push('vídeo ignorado: marque “Este equipamento tem vídeo de teste” para usar vídeo');
   if (ignorados) avisos.push(`${ignorados} arquivo(s) ignorado(s) (use imagens ou vídeos)`);
   if (!aplicados) {
     mostrarMensagem(
@@ -558,6 +589,8 @@ form.onsubmit = async (event) => {
   const estavaEditando = Boolean(editandoId);
   try {
     const dados = new FormData(form);
+    // Sem vídeo de teste: nada de arquivo novo e o vídeo que existia é removido.
+    if (!temVideo.checked) dados.set('removerVideo', '1');
     dados.append('partesIncluidas', JSON.stringify(partesNaTela.filter(({ check }) => check.checked).map(({ parte }) => `parte_${parte.id}`)));
     await requisicao(editandoId ? `/api/equipamentos/${editandoId}` : '/api/equipamentos', {
       method: editandoId ? 'PUT' : 'POST',
@@ -565,7 +598,7 @@ form.onsubmit = async (event) => {
     });
     cancelarEdicao();
     mostrarPreview();
-    mostrarMensagem(estavaEditando ? 'Equipamento atualizado com sucesso.' : 'Equipamento cadastrado com sucesso.');
+    mostrarMensagem(estavaEditando ? 'Equipamento atualizado. Use o botão Telegram em Gerenciar equipamentos para enviar as alterações.' : 'Equipamento cadastrado com sucesso.');
   } catch (error) {
     mostrarMensagem(error.message, 'error');
   } finally {
@@ -582,6 +615,7 @@ modeloSelect.onchange = () => {
 };
 clienteSelect.onchange = () => carregarConjuntos(clienteSelect.value).catch((error) => mostrarMensagem(error.message, 'error'));
 videoInput.onchange = mostrarPreview;
+temVideo.onchange = atualizarVideo;
 document.querySelectorAll('.camera-button[data-camera-target]').forEach((button) => {
   button.onclick = () => abrirCamera(button.dataset.cameraMode, button.dataset.cameraTarget);
 });
@@ -595,6 +629,13 @@ document.querySelector('#camera-close').onclick = () => {
   pararCamera();
 };
 cameraDialog.addEventListener('cancel', pararCamera);
+fetch('/api/status')
+  .then((resposta) => resposta.json())
+  .then((dados) => {
+    if (dados.limiteUploadMb) limiteUploadMb = dados.limiteUploadMb;
+    atualizarLimites();
+  })
+  .catch(() => atualizarLimites());
 Promise.all([carregarModelos(), carregarClientes()])
   .then(carregarEdicao)
   .catch((error) => mostrarMensagem(error.message, 'error'));

@@ -8,7 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261109-3">
+    <link rel="stylesheet" href="/css/style.css?v=20261109-8">
   </head>
   <body>
     <div class="app-shell">
@@ -19,6 +19,7 @@
           <a href="/">Visão geral</a>
           <a class="active" href="/equipamentos.html">Cadastrar equipamento</a>
           <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
+          <a href="/fila-envio.html">Fila de envio</a>
           <a href="/clientes.html">Clientes</a>
           <a href="/equipamentos-genericos.html">Modelos genéricos</a>
         </nav>
@@ -52,9 +53,10 @@
           <div id="media-section" class="form-section">
             <span class="section-label">3. Registro visual <span class="optional">opcional</span></span>
             <p class="drop-help">Arraste fotos e vídeos para cá, ou clique em uma caixa e use <kbd>Ctrl</kbd> + <kbd>V</kbd> para colar uma imagem. A caixa destacada recebe o que for colado.</p>
+            <label class="check"><input type="checkbox" id="tem-video" checked> Este equipamento tem vídeo de teste</label>
             <div class="media-grid">
               <div id="partes-fotos" style="display: contents"></div>
-              <div id="video-box" class="upload-box" tabindex="0"><span class="upload-icon">▶</span><strong>Vídeo do teste do equipamento</strong><small>Grave o teste do equipamento · MP4, MOV ou WEBM · até 50 MB</small><small class="drop-hint">Arraste ou cole o vídeo aqui</small><label class="file-picker" for="video-input">Escolher arquivo<input type="file" id="video-input" name="video" accept="video/*"></label><button type="button" class="secondary camera-button" data-camera-mode="video" data-camera-target="video-input">Gravar vídeo</button></div>
+              <div id="video-box" class="upload-box" tabindex="0"><span class="upload-icon">▶</span><strong>Vídeo do teste do equipamento</strong><small class="upload-limit" data-formatos="MP4, MOV ou WEBM">MP4, MOV ou WEBM</small><small class="drop-hint">Arraste ou cole o vídeo aqui</small><label class="file-picker" for="video-input">Escolher arquivo<input type="file" id="video-input" name="video" accept="video/*"></label><button type="button" class="secondary camera-button" data-camera-mode="video" data-camera-target="video-input">Gravar vídeo</button></div>
             </div>
             <div id="media-preview" class="media-preview"></div>
           </div>
