@@ -8,7 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261109-8">
+    <link rel="stylesheet" href="/css/style.css?v=20261126-7">
   </head>
   <body>
     <div class="app-shell">
@@ -19,29 +19,51 @@
           <a class="active" href="/">Visão geral</a>
           <a href="/equipamentos.html">Cadastrar equipamento</a>
           <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
-          <a href="/fila-envio.html">Fila de envio</a>
+          <a href="/central-envios.html">Central de Envios</a>
           <a href="/clientes.html">Clientes</a>
           <a href="/equipamentos-genericos.html">Modelos genéricos</a>
         </nav>
         <div class="sidebar-footer">Controle de equipamentos</div>
       </aside>
-      <main class="container page-content">
+      <main class="container page-content dashboard-page">
         <header class="hero">
         <p class="eyebrow">LacreTrack</p>
           <h1>Visão geral</h1>
           <p class="subtitle">Acompanhe os equipamentos cadastrados e acesse as áreas do sistema.</p>
         </header>
         <section class="dashboard-stats">
-          <div class="stat-card"><span>Equipamentos cadastrados</span><strong id="total-equipamentos">—</strong></div>
-          <a class="quick-action" href="/equipamentos.html"><strong>+ Novo equipamento</strong><span>Registrar equipamento</span></a>
+          <button type="button" class="stat-card dashboard-stat-button" data-metric="equipamentos" aria-haspopup="dialog"><span>Equipamentos cadastrados</span><strong id="total-equipamentos">—</strong><small>Ver detalhes</small></button>
+          <button type="button" class="stat-card dashboard-stat-button" data-metric="clientes" aria-haspopup="dialog"><span>Clientes</span><strong id="total-clientes">—</strong><small>Ver detalhes</small></button>
+          <button type="button" class="stat-card dashboard-stat-button" data-metric="pendentes" aria-haspopup="dialog"><span>Envios pendentes</span><strong id="total-pendentes">—</strong><small>Ver detalhes</small></button>
         </section>
-        <section class="card">
-          <div class="list-heading"><div><h2>Equipamentos cadastrados</h2><p id="status">Carregando...</p></div><input id="busca-input" class="search-input" type="search" placeholder="Buscar equipamento"></div>
+        <nav class="dashboard-shortcuts" aria-label="Atalhos">
+          <a class="quick-action" href="/equipamentos.html"><strong>+ Novo equipamento</strong><span>Registrar equipamento</span></a>
+          <a class="quick-action" href="/gerenciar-equipamentos.html"><strong>Gerenciar equipamentos</strong><span>Ver todos, editar ou excluir</span></a>
+          <a class="quick-action" href="/central-envios.html"><strong>Central de Envios</strong><span>Acompanhar fotos e vídeos</span></a>
+        </nav>
+        <section class="dashboard-charts" aria-label="Resumo gráfico dos equipamentos">
+          <article class="card dashboard-chart-card">
+            <div class="dashboard-chart-heading"><div><h2>Equipamentos por modelo</h2><p>Modelos com mais registros</p></div><button type="button" class="secondary" data-chart-details="modelos">Detalhes</button></div>
+            <div id="chart-modelos" class="dashboard-chart-bars"></div>
+          </article>
+          <article class="card dashboard-chart-card">
+            <div class="dashboard-chart-heading"><div><h2>Equipamentos por cliente</h2><p>Clientes com mais registros</p></div><button type="button" class="secondary" data-chart-details="clientes">Detalhes</button></div>
+            <div id="chart-clientes" class="dashboard-chart-bars"></div>
+          </article>
+        </section>
+        <section id="atividade-recente" class="card">
+          <div class="list-heading"><div><h2>Atividade recente</h2><p id="status">Carregando...</p></div><input id="busca-input" class="search-input" type="search" aria-label="Pesquisar equipamentos por nome, modelo, ID, cliente ou código" placeholder="Nome, modelo, ID, cliente ou código"></div>
           <div id="equipamentos-list" class="equipment-list"></div>
         </section>
+        <dialog id="dashboard-dialog" class="info-dialog dashboard-dialog">
+          <button type="button" class="dialog-close" aria-label="Fechar">×</button>
+          <h2 id="dashboard-dialog-title" class="info-dialog-title"></h2>
+          <div id="dashboard-dialog-content" class="dashboard-dialog-content"></div>
+        </dialog>
       </main>
     </div>
     <div class="sidebar-overlay hidden"></div>
+    <script src="/js/rede.js"></script>
     <script src="/js/navigation.js"></script>
     <script src="/js/media-modal.js"></script>
     <script src="/js/info-modal.js"></script>

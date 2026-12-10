@@ -2,6 +2,8 @@
 const form = document.querySelector('#cliente-form');
 const lista = document.querySelector('#clientes-list');
 const status = document.querySelector('#status');
+const clientTotal = document.querySelector('#client-total');
+const clientLocations = document.querySelector('#client-locations');
 const mensagem = document.querySelector('#mensagem');
 const submit = document.querySelector('#cliente-submit');
 const cancel = document.querySelector('#cliente-cancel');
@@ -11,6 +13,7 @@ const conjuntoDialogTitle = document.querySelector('#conjunto-dialog-title');
 const conjuntoDialogCancel = document.querySelector('#conjunto-dialog-cancel');
 const conjuntoDialogClose = document.querySelector('#conjunto-dialog-close');
 const formularioModal = transformarFormularioEmModal(form, 'Cliente', 'Novo cliente');
+document.querySelector('.client-context').append(formularioModal.abrir);
 let editandoId = null;
 
 function mostrarMensagem(texto, tipo = 'success') {
@@ -18,16 +21,13 @@ function mostrarMensagem(texto, tipo = 'success') {
   mensagem.className = `message ${tipo}`;
 }
 
-async function requisicao(url, opcoes) {
-  const resposta = await fetch(url, opcoes);
-  const dados = resposta.status === 204 ? {} : await resposta.json();
-  if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível concluir a operação.');
-  return dados;
-}
+const requisicao = (url, opcoes) => window.Rede.requisicao(url, opcoes);
 
 async function carregar() {
   const clientes = await requisicao('/api/equipamentos/clientes');
   status.textContent = `${clientes.length} cliente(s) cadastrado(s).`;
+  clientTotal.textContent = clientes.length;
+  clientLocations.textContent = clientes.filter((cliente) => cliente.local?.trim()).length;
   lista.innerHTML = '';
   clientes.forEach((cliente) => {
     const item = document.createElement('article');

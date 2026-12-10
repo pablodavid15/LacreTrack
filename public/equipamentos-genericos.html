@@ -8,7 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261109-8">
+    <link rel="stylesheet" href="/css/style.css?v=20261126-7">
   </head>
   <body>
     <div class="app-shell">
@@ -19,7 +19,7 @@
           <a href="/">Visão geral</a>
           <a href="/equipamentos.html">Cadastrar equipamento</a>
           <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
-          <a href="/fila-envio.html">Fila de envio</a>
+          <a href="/central-envios.html">Central de Envios</a>
           <a href="/clientes.html">Clientes</a>
           <a class="active" href="/equipamentos-genericos.html">Modelos genéricos</a>
         </nav>
@@ -32,7 +32,8 @@
         <p class="subtitle">Crie modelos e escolha as partes de cada um. As partes podem ser criadas, editadas e excluídas à vontade.</p>
       </header>
       <div id="mensagem" class="message" role="status"></div>
-      <section class="card">
+      <div class="configuration-workspace">
+      <section class="card model-form-card">
         <h2 id="form-title">Cadastrar modelo</h2>
         <form id="modelo-form" class="form-grid">
           <label>Nome do modelo<input name="nome" required placeholder="Ex.: Bomba hidráulica"></label>
@@ -48,12 +49,36 @@
           </div>
         </form>
       </section>
+      <aside class="card context-card model-context" aria-labelledby="model-context-title">
+        <div class="model-context-intro">
+          <p class="eyebrow">Estrutura do catálogo</p>
+          <h2 id="model-context-title">Modelos e partes</h2>
+          <p>Defina o que será identificado e fotografado durante o cadastro do equipamento.</p>
+        </div>
+        <div class="model-context-data">
+          <div class="context-metrics">
+            <div><strong id="model-total">—</strong><span>modelos</span></div>
+            <div><strong id="part-total">—</strong><span>partes</span></div>
+          </div>
+          <ol class="setup-steps">
+            <li><span>1</span><p>Cadastre as partes que podem ser fotografadas.</p></li>
+            <li><span>2</span><p>Associe essas partes aos modelos.</p></li>
+            <li><span>3</span><p>Preencha os códigos e registre as fotos.</p></li>
+          </ol>
+        </div>
+      </aside>
+      </div>
       <section class="card">
         <h2>Modelos cadastrados</h2>
         <p id="status">Carregando...</p>
         <div id="modelos-list" class="equipment-list"></div>
       </section>
-      <section class="card">
+      <div class="parts-workspace">
+      <section class="card parts-list-card" id="parts-list-card">
+        <div class="list-heading"><div><h2>Partes cadastradas</h2><p id="partes-status">Carregando...</p></div></div>
+        <div id="partes-list" class="equipment-list"></div>
+      </section>
+      <section class="card parts-form-card">
         <h2 id="parte-form-title">Nova parte</h2>
         <form id="parte-form" class="form-grid">
           <label>Nome da parte<input name="nome" required maxlength="60" placeholder="Ex.: Sensor de umidade e temperatura"></label>
@@ -64,14 +89,11 @@
           </div>
         </form>
       </section>
-      <section class="card">
-        <h2>Partes cadastradas</h2>
-        <p id="partes-status">Carregando...</p>
-        <div id="partes-list" class="equipment-list"></div>
-      </section>
+      </div>
       </main>
     </div>
     <div class="sidebar-overlay hidden"></div>
+    <script src="/js/rede.js"></script>
     <script src="/js/navigation.js"></script>
     <script src="/js/media-modal.js"></script>
     <script src="/js/info-modal.js"></script>

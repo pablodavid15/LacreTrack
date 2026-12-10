@@ -8,7 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261109-8">
+    <link rel="stylesheet" href="/css/style.css?v=20261126-7">
   </head>
   <body>
     <div class="app-shell">
@@ -19,7 +19,7 @@
           <a href="/">Visão geral</a>
           <a href="/equipamentos.html">Cadastrar equipamento</a>
           <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
-          <a href="/fila-envio.html">Fila de envio</a>
+          <a href="/central-envios.html">Central de Envios</a>
           <a class="active" href="/clientes.html">Clientes</a>
           <a href="/equipamentos-genericos.html">Modelos genéricos</a>
         </nav>
@@ -27,7 +27,8 @@
       <main class="container page-content">
         <header class="hero"><p class="eyebrow">Cadastros</p><h1>Clientes</h1><p class="subtitle">Cadastre os clientes que serão vinculados aos equipamentos e enviados ao Telegram.</p></header>
         <div id="mensagem" class="message" role="status"></div>
-        <section class="card">
+        <div class="client-workspace">
+        <section class="card client-form-card">
           <form id="cliente-form" class="form-grid">
             <label>Nome do cliente<input name="nome" required placeholder="Ex.: Itapissuma"></label>
             <label>Código do cliente<input name="codigo" required placeholder="Ex.: its_001"></label>
@@ -35,6 +36,19 @@
             <div class="form-actions"><button type="submit" id="cliente-submit">Cadastrar cliente</button><button type="button" id="cliente-cancel" class="secondary hidden">Cancelar</button></div>
           </form>
         </section>
+        <aside class="card context-card client-context" aria-labelledby="client-context-title">
+          <div class="client-context-intro">
+            <p class="eyebrow">Visão rápida</p>
+            <h2 id="client-context-title">Seus clientes</h2>
+            <p>Organize os equipamentos por unidade e acompanhe os conjuntos vinculados a cada cliente.</p>
+          </div>
+          <div class="context-metrics">
+            <div><strong id="client-total">—</strong><span>cadastrados</span></div>
+            <div><strong id="client-locations">—</strong><span>com local definido</span></div>
+          </div>
+          <div class="context-tip"><span aria-hidden="true">↗</span><p>Abra um cliente para criar conjuntos e conferir os equipamentos da unidade.</p></div>
+        </aside>
+        </div>
         <section class="card"><div class="list-heading"><h2>Clientes cadastrados</h2><p id="status">Carregando...</p></div><div id="clientes-list" class="equipment-list"></div></section>
       </main>
     </div>
@@ -51,6 +65,7 @@
       </form>
     </dialog>
     <div class="sidebar-overlay hidden"></div>
+    <script src="/js/rede.js"></script>
     <script src="/js/navigation.js"></script>
     <script src="/js/media-modal.js"></script>
     <script src="/js/info-modal.js"></script>

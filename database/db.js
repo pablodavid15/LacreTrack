@@ -1,12 +1,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const sqlite3 = require('sqlite3').verbose();
+const { dataDirectory, databasePath } = require('../config/paths');
 
 // Dados persistentes ficam fora do código para não serem enviados ao Git.
-const dataDirectory = path.join(__dirname, '..', 'data');
 fs.mkdirSync(dataDirectory, { recursive: true });
 
-const database = new sqlite3.Database(path.join(dataDirectory, 'lacretrack.db'));
+const database = new sqlite3.Database(databasePath);
 
 function executar(sql, params = []) {
   return new Promise((resolve, reject) => {
@@ -99,6 +99,16 @@ async function unificarPartes() {
     const colunasEquipamentos = (await listarColunas('equipamentos_cadastrados')).map((coluna) => coluna.name);
     if (!colunasEquipamentos.includes('nome')) {
       await executar('ALTER TABLE equipamentos_cadastrados ADD COLUMN nome TEXT');
+    }
+    // Várias pessoas cadastrando ao mesmo tempo: a "versão" avisa quando alguém alterou o mesmo
+    // equipamento, e o índice único impede que dois códigos iguais entrem no mesmo instante.
+    if (!colunasEquipamentos.includes('versao')) {
+      await executar('ALTER TABLE equipamentos_cadastrados ADD COLUMN versao INTEGER NOT NULL DEFAULT 1');
+    }
+    try {
+      await executar("CREATE UNIQUE INDEX IF NOT EXISTS ux_equipamento_partes_codigo ON equipamento_partes (codigo) WHERE codigo != ''");
+    } catch (error) {
+      console.error('Não foi possível criar o índice de códigos únicos (há códigos repetidos no banco?):', error.message);
     }
     // Estado do envio ao Telegram (a fila roda em segundo plano): fila, enviando,
     // enviado, alterado ou erro.

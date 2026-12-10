@@ -8,7 +8,7 @@ const collapseButton = document.createElement('button');
 if ('serviceWorker' in navigator) {
   // O service worker permite instalação como PWA e cache do shell da aplicação.
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/service-worker.js?v=20261104-6').catch((error) => {
+    navigator.serviceWorker.register('/service-worker.js?v=20261126-7').catch((error) => {
       console.error('Não foi possível ativar o modo aplicativo:', error);
     });
   });
@@ -24,7 +24,7 @@ const iconesMenu = {
   '/': '⌂',
   '/equipamentos.html': '+',
   '/gerenciar-equipamentos.html': '□',
-  '/fila-envio.html': '⇪',
+  '/central-envios.html': '⇪',
   '/clientes.html': '♟',
   '/equipamentos-genericos.html': '⚙'
 };
@@ -47,7 +47,7 @@ sidebar.querySelectorAll('.side-nav a').forEach((link) => {
 });
 
 // Selo no menu com quantos envios ao Telegram estão na fila ou enviando (todas as páginas).
-const linkFila = sidebar.querySelector('.side-nav a[href="/fila-envio.html"]');
+const linkFila = sidebar.querySelector('.side-nav a[href="/central-envios.html"]');
 if (linkFila) {
   const selo = document.createElement('span');
   selo.className = 'nav-badge hidden';

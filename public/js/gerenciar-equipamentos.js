@@ -26,12 +26,7 @@ function mostrarMensagem(texto, tipo = 'success') {
   mensagem.className = `message ${tipo}`;
 }
 
-async function requisicao(url, opcoes) {
-  const resposta = await fetch(url, opcoes);
-  const dados = resposta.status === 204 ? {} : await resposta.json();
-  if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível concluir a operação.');
-  return dados;
-}
+const requisicao = (url, opcoes) => window.Rede.requisicao(url, opcoes);
 
 function escaparHtml(texto) {
   return String(texto).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -230,6 +225,18 @@ function renderizar() {
       : 'Sem conjunto';
     info.innerHTML = `<strong>${escaparHtml(equipamento.nome || equipamento.modelo)} <small class="equipment-id">#${equipamento.id}</small></strong>${equipamento.nome ? `<span>Modelo: ${escaparHtml(equipamento.modelo)}</span>` : ''}<span>${escaparHtml(cliente)}</span><span>${escaparHtml(conjunto)}</span><span>${escaparHtml(codigos) || 'Sem códigos de partes'}</span>`;
     info.append(criarSelo(equipamento.id));
+    if (equipamento.ausentes?.length) {
+      const aviso = document.createElement('span');
+      aviso.className = 'aviso-ausente';
+      aviso.textContent = `⚠ Arquivo ausente no servidor: ${equipamento.ausentes.map((item) => item.rotulo).join(', ')}. Abra Editar e envie de novo.`;
+      info.append(aviso);
+    }
+    if (equipamento.videoSubindo) {
+      const aviso = document.createElement('span');
+      aviso.className = 'aviso-subindo';
+      aviso.textContent = '⏳ O vídeo ainda está sendo enviado. Quando terminar, ele aparece aqui sozinho.';
+      info.append(aviso);
+    }
     const midia = document.createElement('div');
     midia.className = 'item-media equipment-media';
     const midias = [
@@ -299,6 +306,7 @@ function textoSelo(estado) {
   return {
     fila: ['⏳ Na fila do Telegram', 'queued'],
     enviando: ['📤 Enviando ao Telegram…', 'sending'],
+    pausado: ['⏸ Envio pausado', 'queued'],
     enviado: [`✅ Enviado${dataEnvio ? ` em ${dataEnvio}` : ''}`, 'sent'],
     alterado: ['✏️ Alterado depois do envio: reenviar', 'changed'],
     erro: [`⚠️ Falha no envio${estado.erro ? `: ${estado.erro}` : ''}`, 'failed']
@@ -399,8 +407,13 @@ async function enviarEmLote() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids })
     });
-    mostrarMensagem(dados.mensagem);
-    if (dados.enfileirados) marcarNaFila(ids);
+    mostrarMensagem(dados.mensagem, dados.ausentes?.length || dados.subindo?.length ? 'error' : 'success');
+    if (dados.enfileirados?.length) {
+      marcarNaFila(dados.enfileirados);
+      // Quem entrou na fila sai da seleção (evita enviar duas vezes sem querer).
+      dados.enfileirados.forEach((id) => selecionados.delete(id));
+      renderizar();
+    }
   } catch (error) {
     mostrarMensagem(error.message, 'error');
   } finally {
@@ -413,11 +426,15 @@ async function excluirEmLote() {
   const itens = equipamentos.filter((equipamento) => selecionados.has(equipamento.id));
   if (!itens.length || !window.confirm(`Excluir ${itens.length} equipamento(s)?`)) return;
   try {
-    for (const equipamento of itens) await requisicao(`/api/equipamentos/${equipamento.id}`, { method: 'DELETE' });
+    let avisosTelegram = 0;
+    for (const equipamento of itens) {
+      const resultado = await requisicao(`/api/equipamentos/${equipamento.id}`, { method: 'DELETE' });
+      if (resultado.telegramAviso) avisosTelegram += 1;
+    }
     selecionados.clear();
     acoesMenu.classList.add('hidden');
     await carregar();
-    mostrarMensagem(`${itens.length} equipamento(s) excluído(s).`);
+    mostrarMensagem(`${itens.length} equipamento(s) excluído(s).${avisosTelegram ? ` ${avisosTelegram} registro(s) ainda podem ter mensagens visíveis no Telegram.` : ''}`, avisosTelegram ? 'error' : 'success');
   } catch (error) {
     mostrarMensagem(error.message, 'error');
   }
@@ -429,7 +446,7 @@ async function enviarTelegram(id, botao) {
   try {
     const dados = await requisicao(`/api/equipamentos/${id}/telegram`, { method: 'POST' });
     mostrarMensagem(dados.mensagem);
-    if (dados.enfileirados) marcarNaFila([id]);
+    if (dados.enfileirados?.length) marcarNaFila([id]);
   } catch (error) {
     mostrarMensagem(error.message, 'error');
   } finally {
@@ -441,9 +458,9 @@ async function enviarTelegram(id, botao) {
 async function excluir(equipamento) {
   if (!window.confirm(`Excluir ${equipamento.nome || equipamento.modelo}? O envio correspondente também será removido do Telegram.`)) return;
   try {
-    await requisicao(`/api/equipamentos/${equipamento.id}`, { method: 'DELETE' });
+    const resultado = await requisicao(`/api/equipamentos/${equipamento.id}`, { method: 'DELETE' });
     await carregar();
-    mostrarMensagem('Equipamento excluído com sucesso.');
+    mostrarMensagem(resultado.mensagem, resultado.telegramAviso ? 'error' : 'success');
   } catch (error) {
     mostrarMensagem(error.message, 'error');
   }
@@ -471,3 +488,8 @@ enviarSelecionados.onclick = enviarEmLote;
 acoesSelecionados.onclick = () => acoesMenu.classList.toggle('hidden');
 excluirSelecionados.onclick = excluirEmLote;
 carregar().catch((error) => mostrarMensagem(error.message, 'error'));
+// Várias pessoas usando ao mesmo tempo: a lista se atualiza sozinha (sem atrapalhar quando há uma janela aberta).
+setInterval(() => {
+  if (document.hidden || document.querySelector('dialog[open]')) return;
+  carregar().catch(() => {});
+}, 15000);

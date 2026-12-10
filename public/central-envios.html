@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LacreTrack - Central de Envios</title>
+    <meta name="theme-color" content="#101528">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
+    <link rel="stylesheet" href="/css/style.css?v=20261126-7">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="mobile-header"><a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a><button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button></header>
+      <aside class="sidebar">
+        <a class="brand" href="/"><img src="/icons/lacretrack-icon.png" alt=""><span class="brand-name">Lacre<span>Track</span></span></a>
+        <nav class="side-nav" aria-label="Navegação principal">
+          <a href="/">Visão geral</a>
+          <a href="/equipamentos.html">Cadastrar equipamento</a>
+          <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
+          <a class="active" href="/central-envios.html">Central de Envios</a>
+          <a href="/clientes.html">Clientes</a>
+          <a href="/equipamentos-genericos.html">Modelos genéricos</a>
+        </nav>
+        <div class="sidebar-footer">Controle de equipamentos</div>
+      </aside>
+      <main class="container page-content">
+        <header class="hero">
+          <p class="eyebrow">Telegram</p>
+          <h1>Central de Envios</h1>
+          <p class="subtitle">Acompanhe cada foto e cada vídeo, do recebimento até a confirmação no Telegram: processamento, envio, blocos, tentativas, tempos e motivos de falha.</p>
+        </header>
+        <div id="mensagem" class="message" role="status"></div>
+        <section class="queue-summary" aria-label="Resumo">
+          <div class="stat-card"><span>Na fila</span><strong id="resumo-fila">0</strong></div>
+          <div class="stat-card"><span>Em andamento</span><strong id="resumo-andamento">0</strong></div>
+          <div class="stat-card"><span>Pausados</span><strong id="resumo-pausados">0</strong></div>
+          <div class="stat-card"><span>Concluídos</span><strong id="resumo-concluidos">0</strong></div>
+          <div class="stat-card"><span>Com falha</span><strong id="resumo-falhas">0</strong></div>
+        </section>
+        <section class="card queue-panel">
+          <div class="queue-toolbar">
+            <div class="queue-filters" role="tablist" aria-label="Filtrar envios">
+              <button type="button" class="queue-filter is-active" data-filtro="todos">Todos</button>
+              <button type="button" class="queue-filter" data-filtro="andamento">Em andamento</button>
+              <button type="button" class="queue-filter" data-filtro="pausado">Pausados</button>
+              <button type="button" class="queue-filter" data-filtro="concluido">Concluídos</button>
+              <button type="button" class="queue-filter" data-filtro="falhou">Com falha</button>
+            </div>
+            <span id="queue-live" class="queue-live" title="Atualização automática">● ao vivo</span>
+            <button type="button" id="limpar-historico" class="secondary">Limpar histórico</button>
+          </div>
+          <div id="central-lista" class="queue-list"></div>
+        </section>
+        <section class="card queue-panel">
+          <h2>Vídeos recebidos em blocos</h2>
+          <p class="subtitle">Vídeos grandes sobem em blocos independentes: se a internet cair, só o que faltou é reenviado. O arquivo só é liberado depois de montado e validado.</p>
+          <div class="recebimentos-toolbar"><span id="recebimentos-total">Últimos recebimentos</span><button type="button" id="recebimentos-toggle" class="secondary" hidden>Ver todos</button></div>
+          <div id="recebimentos-lista" class="queue-list"></div>
+        </section>
+      </main>
+    </div>
+    <div class="sidebar-overlay hidden"></div>
+    <script src="/js/rede.js"></script>
+    <script src="/js/navigation.js"></script>
+    <script src="/js/central-envios.js"></script>
+  </body>
+</html>

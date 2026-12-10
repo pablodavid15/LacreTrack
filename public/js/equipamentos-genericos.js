@@ -8,6 +8,7 @@ const mensagem = document.querySelector('#mensagem');
 const submit = document.querySelector('#modelo-submit');
 const cancel = document.querySelector('#modelo-cancel');
 const formularioModal = transformarFormularioEmModal(form, 'Modelo genérico', 'Novo modelo');
+document.querySelector('.model-context-intro').append(formularioModal.abrir);
 const opcoesPartes = document.querySelector('#partes-opcoes');
 const vazioPartes = document.querySelector('#partes-vazio');
 const botaoGerenciar = document.querySelector('#gerenciar-partes');
@@ -17,6 +18,7 @@ const parteCancel = document.querySelector('#parte-cancel');
 const listaPartes = document.querySelector('#partes-list');
 const partesStatus = document.querySelector('#partes-status');
 const parteModal = transformarFormularioEmModal(parteForm, 'Parte', 'Nova parte');
+document.querySelector('#parts-list-card .list-heading').append(parteModal.abrir);
 let partes = [];
 let editandoParteId = null;
 let editandoId = null;
@@ -26,12 +28,7 @@ function mostrarMensagem(texto, tipo = 'success') {
   mensagem.className = `message ${tipo}`;
 }
 
-async function requisicao(url, opcoes) {
-  const resposta = await fetch(url, opcoes);
-  const dados = resposta.status === 204 ? {} : await resposta.json();
-  if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível concluir a operação.');
-  return dados;
-}
+const requisicao = (url, opcoes) => window.Rede.requisicao(url, opcoes);
 
 const enviarJson = (metodo, corpo) => ({
   method: metodo,
@@ -46,6 +43,7 @@ function usoDaParte(parte) {
 // ───────────── Modelos ─────────────
 async function carregarModelos() {
   const modelos = await requisicao('/api/equipamentos/modelos');
+  document.querySelector('#model-total').textContent = modelos.length;
   status.textContent = `${modelos.length} modelo(s) cadastrado(s).`;
   lista.innerHTML = '';
   modelos.forEach((modelo) => {
@@ -146,6 +144,7 @@ function renderizarOpcoesDePartes(marcarIds = []) {
 
 async function carregarPartes(marcarIds = []) {
   partes = await requisicao('/api/equipamentos/partes');
+  document.querySelector('#part-total').textContent = partes.length;
   partesStatus.textContent = `${partes.length} parte(s) cadastrada(s).`;
   listaPartes.innerHTML = '';
   if (!partes.length) listaPartes.innerHTML = '<div class="empty-state">Nenhuma parte cadastrada. Use “Nova parte” para criar a primeira.</div>';

@@ -6,3 +6,7 @@ data/uploads/
 .env.*
 !.env.example
 npm-debug.log*
+
+# Cache de mídia e logs locais
+data/cache-telegram/
+data/logs/

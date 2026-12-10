@@ -8,7 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/lacretrack-icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/lacretrack-icon.png">
-    <link rel="stylesheet" href="/css/style.css?v=20261109-8">
+    <link rel="stylesheet" href="/css/style.css?v=20261126-7">
   </head>
   <body>
     <div class="app-shell">
@@ -19,7 +19,7 @@
           <a href="/">Visão geral</a>
           <a class="active" href="/equipamentos.html">Cadastrar equipamento</a>
           <a href="/gerenciar-equipamentos.html">Gerenciar equipamentos</a>
-          <a href="/fila-envio.html">Fila de envio</a>
+          <a href="/central-envios.html">Central de Envios</a>
           <a href="/clientes.html">Clientes</a>
           <a href="/equipamentos-genericos.html">Modelos genéricos</a>
         </nav>
@@ -32,10 +32,12 @@
         <p class="subtitle">Registre o equipamento em poucos passos. Os campos são adaptados ao modelo escolhido.</p>
       </header>
       <div id="mensagem" class="message" role="status"></div>
-      <section class="card">
-        <form id="equipamento-form" class="form-grid equipment-form">
-          <div class="form-section">
-            <span class="section-label">1. Equipamento</span>
+      <div class="equipment-workspace">
+        <section class="card equipment-form-card">
+          <form id="equipamento-form" class="form-grid equipment-form">
+          <div id="rascunho-aviso" class="draft-banner hidden"><span></span><button type="button" class="secondary" id="descartar-rascunho">Descartar rascunho</button></div>
+          <div class="form-section equipment-identification">
+            <span class="section-label">1. Identificação do equipamento</span>
             <label>Cliente<select name="clienteId" id="cliente-select"><option value="">Sem cliente</option></select></label>
             <label>Conjunto<select name="conjuntoId" id="conjunto-select" required disabled><option value="">Selecione primeiro o cliente</option></select></label>
             <label>Modelo<select name="modeloId" id="modelo-select" required><option value="">Selecione um modelo</option></select></label>
@@ -63,12 +65,43 @@
           <div class="form-section">
             <label>Observações<textarea name="observacoes" rows="3" placeholder="Inclua alguma informação importante..."></textarea></label>
           </div>
+          <div id="uploads-segundo-plano" class="uploads-segundo-plano hidden" aria-live="polite"></div>
+          <div id="falta-salvar" class="falta-salvar" aria-live="polite">
+            <div class="queue-bar"><div class="queue-bar-fill"></div><span class="queue-bar-label"></span></div>
+            <small></small>
+          </div>
+          <div id="progresso-cadastro" class="progresso-cadastro hidden" aria-live="polite">
+            <strong>Salvando o equipamento</strong>
+            <div class="queue-bar big"><div class="queue-bar-fill"></div><span class="queue-bar-label"></span></div>
+            <p class="progresso-texto"></p>
+            <ul class="progresso-etapas"></ul>
+          </div>
           <div class="form-actions">
             <button type="submit" id="submit-button">Cadastrar equipamento</button>
             <button type="button" id="cancel-button" class="secondary hidden">Cancelar edição</button>
           </div>
-        </form>
-      </section>
+          </form>
+        </section>
+        <aside class="card equipment-summary-card" aria-live="polite" aria-label="Resumo do cadastro">
+          <div class="equipment-summary-kicker"><span class="summary-pulse"></span> RESUMO AO VIVO</div>
+          <h2>Seu equipamento</h2>
+          <p id="resumo-status" class="equipment-summary-intro">Escolha cliente, conjunto e modelo para começar.</p>
+          <div class="equipment-summary-fields">
+            <div class="equipment-summary-field"><span>Cliente</span><strong id="resumo-cliente">Não selecionado</strong></div>
+            <div class="equipment-summary-field"><span>Conjunto</span><strong id="resumo-conjunto">Não selecionado</strong></div>
+            <div class="equipment-summary-field"><span>Modelo</span><strong id="resumo-modelo">Não selecionado</strong></div>
+            <div class="equipment-summary-field"><span>Identificação</span><strong id="resumo-identificacao">Nome do modelo</strong></div>
+          </div>
+          <div class="equipment-summary-media">
+            <div><span class="summary-media-icon">▧</span><span>Fotos</span><strong id="resumo-fotos">0</strong></div>
+            <div><span class="summary-media-icon">▶</span><span>Vídeo</span><strong id="resumo-video">Aguardando</strong></div>
+          </div>
+          <div class="equipment-summary-tip">
+            <strong>Dica rápida</strong>
+            <p>O nome próprio é opcional. Se ficar em branco, o modelo será usado como identificação. Os códigos das partes têm 6 dígitos.</p>
+          </div>
+        </aside>
+      </div>
       <dialog id="detalhes-dialog" class="details-dialog">
         <button type="button" class="dialog-close" aria-label="Fechar">×</button>
         <div id="detalhes-content"></div>
@@ -86,9 +119,11 @@
       </main>
     </div>
     <div class="sidebar-overlay hidden"></div>
+    <script src="/js/rede.js"></script>
     <script src="/js/navigation.js"></script>
     <script src="/js/media-modal.js"></script>
     <script src="/js/info-modal.js"></script>
+    <script src="/js/upload-blocos.js"></script>
     <script src="/js/equipamentos.js"></script>
   </body>
 </html>
